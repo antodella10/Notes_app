@@ -1,0 +1,11 @@
+.gradle/
+build/
+composeApp/build/
+server/node_modules/
+server/.wrangler/
+local.properties
+*.apk
+*.iml
+.idea/
+notes.db
+.DS_Store
