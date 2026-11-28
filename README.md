@@ -1,65 +1,75 @@
-# Notes_app
+<img src="apps/mobile/assets/icon.png" width="64" height="64" alt="">
 
-App note multi-piattaforma (**Android + Desktop**) in stile Samsung Notes, ma customizzabile
-(temi, colore accento, dimensione testo), con **sincronizzazione su Cloudflare** e un primo
-**motore matematico** integrato (grafici di funzioni `f(x)` con valutazione in tempo reale).
+# NOTE app — Math Notes
 
-## Architettura
+App per note stile **Samsung Notes** con **motore matematico integrato**:
+calcolo simbolico (CAS via mathjs + nerdamer), grafici 2D/3D, valutazione espressioni,
+blocchi math con preview LaTeX e riconoscimento di simboli matematici scritti a mano
+(HWR, modello ONNX — placeholder in `packages/math-engine/src/assets/math_ocr.onnx`).
+
+Sincronizzazione offline-first su **Cloudflare** (Worker + D1 + R2) con conflitto
+last-write-wins. App **Android** + versione **web/desktop** dallo stesso codice (Expo SDK 52).
+
+## Struttura (monorepo npm workspaces)
 
 ```
-composeApp/   Kotlin Multiplatform + Compose Multiplatform (Android + Desktop JVM)
-  commonMain  UI (lista note, editor a blocchi: testo / penna / math), DB SQLDelight, sync Ktor, math engine
-  androidMain MainActivity + driver SQLite Android
-  desktopMain app desktop (JVM) + driver SQLite JDBC
-server/       Cloudflare Worker (TypeScript, zero dipendenze) + D1 (database note)
-.github/      CI: build APK + release scaricabile, deploy del Worker
+apps/mobile/          App Expo (Android + web) — UI stile Samsung Notes
+                      usa le API reali di @note-app/shared (Note{content: NoteBlock[]}, createApiClient,
+                      initDb/saveLocalNote/listNotesLocal, syncNow) e di @note-app/math-engine
+                      (parseLatex, evaluateSafe/simplifySafe/derivativeSafe/solveSafe, detectType,
+                      sampleFunction, <Latex>, <Plot2D>, <Plot3D>)
+packages/shared/      Tipi condivisi + client API REST + DB locale (expo-sqlite) + sync engine LWW
+packages/math-engine/ CAS, plot 2D/3D (react-native-svg), rendering LaTeX, HWR (ONNX)
+backend/worker/       Cloudflare Worker (REST API, auth JWT, sync, allegati su R2, DB D1)
+scripts/              generate-icons.mjs — rigenera le icone PNG di apps/mobile/assets/
 ```
 
-- **Sync**: REST `GET /api/sync?since=…` (pull) e `PUT /api/notes/:id`, `PUT /api/folders/:id` (push),
-  auth `Bearer <SYNC_TOKEN>`, conflict policy last-write-wins su `updated_at`. Le note sono blocchi JSON
-  (testo, tratti di penna, espressioni math) salvati in D1; R2 è predisposto per gli allegati (fase 2).
-- **Math (fase 1)**: parser di espressioni (`+ - * / ^`, `sin cos tan ln exp sqrt abs …`, costanti `pi e tau`,
-  variabile `x`) con plot live in Compose. L'interfaccia `MathEngine` è il punto di aggancio per la fase 2
-  (motore simbolico tipo Symja/MATLAB, rendering LaTeX, OCR simboli manoscritti via endpoint pluggable:
-  la chiave API resta solo sul dispositivo).
+I 4 pezzi parlano le stesse interfacce: i tipi `Note`/`NoteBlock`/`Folder`/`Sync*` sono
+definiti una sola volta in `packages/shared/src/types.ts` e usati da app e worker.
 
-## Build e test sul telefono
-
-Non serve nulla in locale: ogni push apre una PR/CI che compila l'APK.
-
-1. Vai su **Actions → build-apk → Run workflow**, oppure apri la **release `apk-latest`**
-   (si aggiorna a ogni push su `main`) e scarica `app-debug.apk`.
-2. Sul telefono: apri il file scaricato → consenti "installa da sorgenti sconosciute" → installa.
-3. In alternativa in locale: `./gradlew :composeApp:assembleDebug`
-   (richiede JDK 17 + Android SDK) oppure `./gradlew :composeApp:run` per il desktop.
-
-## Setup del backend Cloudflare (una tantum)
+## Setup
 
 ```bash
-cd server
-npm install
-npx wrangler login
-npm run db:create        # -> incolla il database_id in wrangler.toml
-npm run db:schema        # applica schema.sql su D1
-npm run secret           # inserisci SYNC_TOKEN (una stringa lunga a caso)
-npm run deploy           # -> URL del worker, es. https://notes-app-sync.<account>.workers.dev
+npm install                 # installa tutte le workspace (root)
+npm run dev                 # Expo dev server — web su http://localhost:8081 (tasto "w")
+npm run android             # run su emulatore/device Android (Android SDK + JDK 17)
+npm run web                 # solo web
+npm run build:apk           # expo prebuild -p android + gradlew assembleRelease
+                              # APK in apps/mobile/android/app/build/outputs/apk/release/
+npm run typecheck           # tsc --noEmit in tutte le workspace
+npm run icons               # rigenera icon.png / adaptive-icon.png / splash.png / favicon.png
 ```
 
-Poi nell'app: **Impostazioni → URL server** e **Token di sincronizzazione** (lo stesso SYNC_TOKEN).
-La stessa config su ogni dispositivo → le note si sincronizzano.
+Configurazione API: `EXPO_PUBLIC_API_URL` (env) oppure `expo.extra.apiBaseUrl` in
+`apps/mobile/app.json` (default `https://note-app-worker.workers.dev`); l'URL si può
+anche cambiare a runtime in Impostazioni → Sync Cloudflare.
 
-In alternativa al deploy manuale, il workflow `deploy-sync-worker` pubblica il Worker a ogni push su `main`
-che tocchi `server/`: basta aggiungere il secret `CLOUDFLARE_API_TOKEN` nelle impostazioni del repo.
-Il token non viene mai scritto nel codice né nei log.
+## Backend Cloudflare
 
-## Roadmap
+```bash
+cd backend/worker
+cp .dev.vars.example .dev.vars   # JWT_SECRET=... (e altri secret)
+npm install
+npm run dev                     # wrangler dev (locale, D1/R2 locali)
+npm run deploy                  # deploy su Cloudflare (dopo `npx wrangler login`)
+```
 
-- [x] Fase 1: note a blocchi (testo/penna/math), cartelle, ricerca, temi custom, sync Cloudflare (D1), APK via CI
-- [ ] Fase 2: motore simbolico (Symja, tipo MATLAB), rendering LaTeX, allegati su R2, OCR simboli manoscritti (pluggable)
-- [ ] Fase 3: multi-utente, condivisione note, versionamento
+Vedi `backend/worker/README.md` per schema DB (D1) e API. Migrazioni: `migrations/0001_init.sql`.
 
-## Orchestrazione
+## Sync (offline-first)
 
-Il lavoro è organizzato con la skill **`orchestrator`** (registrata in Mistral Studio): sottoagenti
-paralleli per UI / sync backend / math engine / CI, con contratti fra moduli (`NotesRepository`,
-`SyncEngine`, `MathEngine`) e merge in ordine di dipendenza.
+L'app salva in locale con `saveLocalNote()` (nota dirty + outbox) e sincronizza con
+`syncNow({ api, attachmentStore })` di `@note-app/shared`: push dell'outbox via
+`POST /api/sync`, pull e merge LWW (`updatedAt` → `revision` → `deviceId`), upload/download
+allegati, `meta.lastSync = serverTime`. Token JWT persistito in `meta` del DB locale;
+al 401 `api.onUnauthorized` → logout automatico.
+
+## Note
+
+- Le icone PNG in `apps/mobile/assets/` sono generate da `scripts/generate-icons.mjs`
+  (sfondo `#3b7ded` + "N" bianca pixel-per-pixel, senza librerie esterne).
+- Il modello HWR `packages/math-engine/src/assets/math_ocr.onnx` è un **placeholder**:
+  sostituiscilo con un modello addestrato (CoMER/TrOCR → ONNX, vedi doc in `hwr.ts`);
+  finché manca, `recognize()` usa il fallback euristico.
+
+Creato in [T3 Code](https://t3.codes).

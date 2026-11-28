@@ -1,0 +1,44 @@
+{
+  "expo": {
+    "name": "Math Notes",
+    "slug": "note-app",
+    "version": "1.0.0",
+    "scheme": "noteapp",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#3b7ded"
+    },
+    "android": {
+      "package": "com.antodella10.noteapp",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#3b7ded"
+      }
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Math Notes usa la galleria per allegare immagini alle note.",
+          "cameraPermission": "Math Notes usa la fotocamera per scattare foto da allegare alle note."
+        }
+      ]
+    ],
+    "extra": {
+      "apiBaseUrl": "https://note-app-worker.workers.dev"
+    }
+  }
+}
