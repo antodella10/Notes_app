@@ -72,4 +72,38 @@ al 401 `api.onUnauthorized` → logout automatico.
   sostituiscilo con un modello addestrato (CoMER/TrOCR → ONNX, vedi doc in `hwr.ts`);
   finché manca, `recognize()` usa il fallback euristico.
 
+## APK pronto per il test sul telefono
+
+Build debug già generata in locale (Gradle, SDK 35, JDK 17):
+
+```
+C:\Users\antod\Downloads\note-app\note-app-debug.apk
+```
+
+Installazione sul telefono Android:
+
+```bash
+# via ADB (telefono collegato in debug USB):
+adb install C:\Users\antod\Downloads\note-app\note-app-debug.apk
+# oppure copia il file sul telefono e installalo a mano
+# (Impostazioni → Sicurezza → Installa app sconosciute)
+```
+
+Per rigenerare l'APK dopo modifiche: `npm run build:apk` (oppure `assembleDebug` in
+`apps/mobile/android`); l'output è in `apps/mobile/android/app/build/outputs/apk/`.
+
+## Deploy Cloudflare (passo-passo)
+
+```bash
+cd backend/worker
+npx wrangler login                      # apre il browser, una volta sola
+npx wrangler d1 create notes-db         # copia il database_id in wrangler.toml
+npx wrangler d1 migrations apply notes-db --remote
+npx wrangler r2 bucket create attachments
+npx wrangler secret put JWT_SECRET      # stringa casuale lunga
+npm run deploy                          # → URL tipo https://note-app-worker.<account>.workers.dev
+```
+
+Poi nell'app: Impostazioni → Sync Cloudflare → incolla l'URL del worker → Registrati → Sincronizza ora.
+
 Creato in [T3 Code](https://t3.codes).
