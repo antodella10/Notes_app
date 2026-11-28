@@ -1,0 +1,25 @@
+name = "note-app-worker"
+main = "src/index.ts"
+compatibility_date = "2025-09-01"
+
+# --- D1: database "notes-db" ---
+# Dopo `wrangler d1 create notes-db` sostituisci database_id con quello reale.
+[[d1_databases]]
+binding = "DB"
+database_name = "notes-db"
+database_id = "00000000-0000-0000-0000-000000000000" # TODO: id reale da `wrangler d1 create notes-db`
+migrations_dir = "migrations"
+
+# --- R2: bucket allegati ---
+# Crea il bucket con: wrangler r2 bucket create attachments
+[[r2_buckets]]
+binding = "ATTACHMENTS"
+bucket_name = "attachments"
+
+[vars]
+# Origini CORS consentite (separate da virgola). "*" = tutte.
+ALLOWED_ORIGIN = "*"
+
+# JWT_SECRET non va committato qui:
+# - produzione: `wrangler secret put JWT_SECRET`
+# - locale: file `.dev.vars` (vedi .dev.vars.example)

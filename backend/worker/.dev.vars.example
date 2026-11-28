@@ -1,0 +1,4 @@
+# Copia questo file in `.dev.vars` (non committato) per lo sviluppo locale.
+# In produzione usa: wrangler secret put JWT_SECRET
+JWT_SECRET=cambia-con-un-segreto-casuale-lungo-almeno-32-caratteri
+ALLOWED_ORIGIN=*

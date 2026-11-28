@@ -1,0 +1,19 @@
+{
+  "name": "worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Backend note-app: Cloudflare Worker + D1 (notes-db) + R2 (attachments)",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "migrate": "wrangler d1 migrations apply notes-db --remote",
+    "migrate:local": "wrangler d1 migrations apply notes-db --local",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20250320.0",
+    "typescript": "^5.6.3",
+    "wrangler": "^3.114.0"
+  }
+}
