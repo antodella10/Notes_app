@@ -1,0 +1,40 @@
+{
+  "name": "@note-app/math-engine",
+  "version": "0.1.0",
+  "description": "Motore matematico per note-app: CAS (mathjs + nerdamer), plot 2D/3D (react-native-svg), rendering LaTeX e riconoscimento scrittura a mano (HWR via ONNX / react-native-fast-tflite).",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "react-native": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json"
+  },
+  "keywords": [
+    "math",
+    "cas",
+    "plot",
+    "latex",
+    "onnx",
+    "hwr",
+    "react-native"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "mathjs": "^14.0.0",
+    "nerdamer": "^1.1.13"
+  },
+  "peerDependencies": {
+    "react": ">=18.0.0",
+    "react-native": ">=0.70.0",
+    "react-native-fast-tflite": ">=1.0.0",
+    "react-native-svg": ">=13.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-fast-tflite": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.0",
+    "typescript": "^5.4.0"
+  }
+}
