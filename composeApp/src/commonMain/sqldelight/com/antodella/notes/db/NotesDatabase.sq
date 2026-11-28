@@ -1,0 +1,53 @@
+CREATE TABLE note (
+  id TEXT NOT NULL PRIMARY KEY,
+  folder_id TEXT NOT NULL,
+  title TEXT NOT NULL,
+  content TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  device_id TEXT NOT NULL,
+  deleted BOOLEAN NOT NULL DEFAULT 0
+);
+
+CREATE TABLE folder (
+  id TEXT NOT NULL PRIMARY KEY,
+  name TEXT NOT NULL,
+  updated_at INTEGER NOT NULL,
+  deleted BOOLEAN NOT NULL DEFAULT 0
+);
+
+CREATE TABLE meta (
+  key TEXT NOT NULL PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+selectAllNotes:
+SELECT * FROM note WHERE deleted = 0 ORDER BY updated_at DESC;
+
+selectNoteById:
+SELECT * FROM note WHERE id = :id;
+
+selectNotesChangedSince:
+SELECT * FROM note WHERE updated_at > :ts;
+
+insertOrReplaceNote:
+INSERT OR REPLACE INTO note (id, folder_id, title, content, updated_at, device_id, deleted)
+VALUES (:id, :folder_id, :title, :content, :updated_at, :device_id, :deleted);
+
+deleteNoteById:
+UPDATE note SET deleted = 1, updated_at = :updated_at WHERE id = :id;
+
+selectAllFolders:
+SELECT * FROM folder WHERE deleted = 0 ORDER BY name ASC;
+
+selectFoldersChangedSince:
+SELECT * FROM folder WHERE updated_at > :ts;
+
+insertOrReplaceFolder:
+INSERT OR REPLACE INTO folder (id, name, updated_at, deleted)
+VALUES (:id, :name, :updated_at, :deleted);
+
+selectMeta:
+SELECT value FROM meta WHERE key = :key;
+
+putMeta:
+INSERT OR REPLACE INTO meta (key, value) VALUES (:key, :value);
