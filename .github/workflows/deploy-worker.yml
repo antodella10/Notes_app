@@ -1,0 +1,23 @@
+name: deploy-sync-worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "server/**"
+  workflow_dispatch:
+
+# Richiede il secret CLOUDFLARE_API_TOKEN nelle impostazioni del repo
+# (Settings > Secrets and variables > Actions). Il token non entra mai nel codice.
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          command: deploy

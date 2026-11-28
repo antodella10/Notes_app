@@ -1,0 +1,17 @@
+name = "notes-app-sync"
+main = "src/index.ts"
+compatibility_date = "2025-06-01"
+
+# Database D1: creato con `wrangler d1 create notes-app-db`, poi incolla qui il database_id
+[[d1_databases]]
+binding = "DB"
+database_name = "notes-app-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# Fase 2 (allegati: immagini, audio, PDF): scommenta dopo aver creato il bucket R2
+# [[r2_buckets]]
+# binding = "ATTACHMENTS"
+# bucket_name = "notes-app-attachments"
+
+# SYNC_TOKEN si configura solo via secret (mai in chiaro nel repo):
+#   wrangler secret put SYNC_TOKEN
