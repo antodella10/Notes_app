@@ -6,6 +6,8 @@ import { useEffect, useMemo, useState } from 'react';
 
 import { Platform, Pressable, Text, TextInput, View } from 'react-native';
 
+import { Ionicons } from '@expo/vector-icons';
+
 import {
   compileExpr,
   detectType,
@@ -164,7 +166,18 @@ export function MathBlock({ value, onChange }: Props) {
         ))}
       </View>
 
-      {/* anteprima LaTeX */}
+      {/* badge HWR: il latex è stato riconosciuto dalla scrittura a mano (server / on-device / euristica) */}
+      {value.hwrSource ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 8 }}>
+          <Ionicons name="flash" size={13} color={theme.colors.textSecondary} />
+          <Text style={{ color: theme.colors.textSecondary, fontSize: 12 }}>
+            Riconosciuta da HWR ·{' '}
+            {value.hwrSource === 'server' ? 'Workers AI' : value.hwrSource === 'device' ? 'on-device' : 'euristica'}
+          </Text>
+        </View>
+      ) : null}
+
+      {/* anteprima LaTeX (mostra anche il latex riconosciuto da HWR) */}
       {latex.trim() ? (
         <View
           style={{
@@ -174,6 +187,7 @@ export function MathBlock({ value, onChange }: Props) {
             borderBottomColor: theme.colors.border,
           }}
         >
+          <Text style={{ color: theme.colors.textSecondary, fontSize: 11, marginBottom: 2 }}>Anteprima</Text>
           <Latex latex={latex} fontSize={20} color={theme.colors.text} />
         </View>
       ) : null}

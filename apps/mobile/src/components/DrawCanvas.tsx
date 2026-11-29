@@ -1,9 +1,9 @@
 // Canvas di disegno full-screen basato su @shopify/react-native-skia.
 // Le gesture (react-native-gesture-handler) producono "stroke" che vengono
 // ridisegnati come Skia Path. La gomma usa blendMode "clear".
-import { useMemo, useRef } from 'react';
+import { useMemo, useRef, type RefObject } from 'react';
 import { View } from 'react-native';
-import { Canvas, Path, Skia } from '@shopify/react-native-skia';
+import { Canvas, Path, Skia, type CanvasRef } from '@shopify/react-native-skia';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { Stroke } from '../types';
 import { uid } from '../lib/utils';
@@ -14,9 +14,11 @@ interface Props {
   color: string;
   strokeWidth: number;
   eraser: boolean;
+  /** Ref al Canvas Skia: serve per makeImageSnapshot() (rasterizzazione PNG per l'HWR). */
+  canvasRef?: RefObject<CanvasRef | null>;
 }
 
-export function DrawCanvas({ strokes, onChange, color, strokeWidth, eraser }: Props) {
+export function DrawCanvas({ strokes, onChange, color, strokeWidth, eraser, canvasRef }: Props) {
   const strokesRef = useRef(strokes);
   strokesRef.current = strokes;
   const current = useRef<Stroke | null>(null);
@@ -61,7 +63,7 @@ export function DrawCanvas({ strokes, onChange, color, strokeWidth, eraser }: Pr
   return (
     <GestureDetector gesture={pan}>
       <View style={{ flex: 1 }}>
-        <Canvas style={{ flex: 1 }}>
+        <Canvas ref={canvasRef} style={{ flex: 1 }}>
           {paths.map(({ path, stroke }) => (
             <Path
               key={stroke.id}
