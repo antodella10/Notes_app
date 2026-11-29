@@ -27,6 +27,12 @@ CREATE TABLE IF NOT EXISTS notes (
   plain_text TEXT NOT NULL DEFAULT '',
   pinned INTEGER NOT NULL DEFAULT 0,
   deleted INTEGER NOT NULL DEFAULT 0,
+  deleted_at TEXT,
+  locked INTEGER NOT NULL DEFAULT 0,
+  tags TEXT NOT NULL DEFAULT '[]',
+  reminder_at TEXT,
+  archived INTEGER NOT NULL DEFAULT 0,
+  cover TEXT,
   revision INTEGER NOT NULL DEFAULT 0,
   device_id TEXT NOT NULL,
   dirty INTEGER NOT NULL DEFAULT 0,
@@ -89,6 +95,32 @@ CREATE TABLE IF NOT EXISTS meta (
 let currentDb: SQLiteDatabase | null = null;
 
 /**
+ * Colonne aggiunte allo schema dopo la prima versione (parity Samsung Notes).
+ * Per i DB esistenti: ALTER TABLE idempotente — fallisce (e viene ignorato) se la
+ * colonna è già presente. Le nuove installazioni le hanno già in SCHEMA, ma
+ * eseguirle di nuovo è innocuo.
+ */
+const NOTE_MIGRATIONS = [
+  'ALTER TABLE notes ADD COLUMN deleted_at TEXT',
+  'ALTER TABLE notes ADD COLUMN locked INTEGER NOT NULL DEFAULT 0',
+  `ALTER TABLE notes ADD COLUMN tags TEXT NOT NULL DEFAULT '[]'`,
+  'ALTER TABLE notes ADD COLUMN reminder_at TEXT',
+  'ALTER TABLE notes ADD COLUMN archived INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE notes ADD COLUMN cover TEXT',
+];
+
+/** Applica le migrazioni ALTER idempotenti (colonna già presente → ignora l'errore). */
+function migrate(database: SQLiteDatabase): void {
+  for (const stmt of NOTE_MIGRATIONS) {
+    try {
+      database.execSync(stmt);
+    } catch {
+      // colonna già presente (o DDL non applicabile): niente da fare
+    }
+  }
+}
+
+/**
  * Apre (o crea) il DB locale ed esegue lo schema. Crea il deviceId uuid
  * persistente in `meta` se mancante. Ritorna l'handle del DB.
  */
@@ -100,6 +132,7 @@ export function initDb(name: string = DEFAULT_DB_NAME): SQLiteDatabase {
     // wa-sqlite (web) non supporta WAL: ignora
   }
   database.execSync(SCHEMA);
+  migrate(database);
   currentDb = database;
   getDeviceId(database); // assicura il deviceId persistente
   return database;
@@ -184,6 +217,14 @@ export interface NoteRow {
   plain_text: string;
   pinned: number;
   deleted: number;
+  deleted_at: string | null;
+  locked: number;
+  /** JSON array di tag */
+  tags: string;
+  reminder_at: string | null;
+  archived: number;
+  /** JSON {color?, style?} o null */
+  cover: string | null;
   revision: number;
   device_id: string;
   dirty: number;
@@ -193,6 +234,15 @@ export interface NoteRow {
 
 /** Nota letta dal DB locale, con il flag dirty. */
 export type LocalNote = Note & { dirty: boolean };
+
+function parseJsonSafe<T>(raw: string | null | undefined, fallback: T): T {
+  if (!raw) return fallback;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return fallback;
+  }
+}
 
 export function rowToNote(row: NoteRow): LocalNote {
   return {
@@ -204,6 +254,12 @@ export function rowToNote(row: NoteRow): LocalNote {
     plainText: row.plain_text,
     pinned: row.pinned === 1,
     deleted: row.deleted === 1,
+    deletedAt: row.deleted_at ?? null,
+    locked: row.locked === 1,
+    tags: parseJsonSafe<string[]>(row.tags, []),
+    reminderAt: row.reminder_at ?? null,
+    archived: row.archived === 1,
+    cover: parseJsonSafe<Note['cover']>(row.cover, null),
     revision: row.revision,
     deviceId: row.device_id,
     createdAt: row.created_at,
@@ -220,12 +276,16 @@ export function upsertNoteLocal(
 ): void {
   database.runSync(
     `INSERT INTO notes (id, user_id, folder_id, title, content, plain_text, pinned, deleted,
+                        deleted_at, locked, tags, reminder_at, archived, cover,
                         revision, device_id, dirty, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
        user_id = excluded.user_id, folder_id = excluded.folder_id, title = excluded.title,
        content = excluded.content, plain_text = excluded.plain_text, pinned = excluded.pinned,
-       deleted = excluded.deleted, revision = excluded.revision, device_id = excluded.device_id,
+       deleted = excluded.deleted, deleted_at = excluded.deleted_at, locked = excluded.locked,
+       tags = excluded.tags, reminder_at = excluded.reminder_at, archived = excluded.archived,
+       cover = excluded.cover,
+       revision = excluded.revision, device_id = excluded.device_id,
        dirty = excluded.dirty, created_at = excluded.created_at, updated_at = excluded.updated_at`,
     [
       note.id,
@@ -236,6 +296,12 @@ export function upsertNoteLocal(
       note.plainText,
       note.pinned ? 1 : 0,
       note.deleted ? 1 : 0,
+      note.deletedAt ?? null,
+      note.locked ? 1 : 0,
+      JSON.stringify(note.tags ?? []),
+      note.reminderAt ?? null,
+      note.archived ? 1 : 0,
+      note.cover ? JSON.stringify(note.cover) : null,
       note.revision,
       note.deviceId,
       dirty ? 1 : 0,

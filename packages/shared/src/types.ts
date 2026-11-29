@@ -41,7 +41,14 @@ export interface Folder {
 
 // --------------------------------------------------------------- blocks ---
 
-export type NoteBlockType = 'text' | 'checklist' | 'image' | 'drawing' | 'math';
+export type NoteBlockType =
+  | 'text'
+  | 'checklist'
+  | 'image'
+  | 'drawing'
+  | 'math'
+  | 'audio'
+  | 'table';
 
 interface BlockBase {
   id: string;
@@ -79,16 +86,35 @@ export interface MathBlock extends BlockBase {
   payload: { latex: string; result?: string; hwrSource?: 'server' | 'device' | 'heuristic' };
 }
 
+export interface AudioBlock extends BlockBase {
+  type: 'audio';
+  /** durationMs: durata della registrazione; transcript: trascrizione (opzionale, es. Whisper). */
+  payload: { attachmentId: string; durationMs?: number; transcript?: string };
+}
+
+export interface TableBlock extends BlockBase {
+  type: 'table';
+  /** rows: celle per riga (prima riga = intestazione). */
+  payload: { rows: string[][] };
+}
+
 export type NoteBlock =
   | TextBlock
   | ChecklistBlock
   | ImageBlock
   | DrawingBlock
-  | MathBlock;
+  | MathBlock
+  | AudioBlock
+  | TableBlock;
 
 export type NoteBlockPayload = NoteBlock['payload'];
 
 // ---------------------------------------------------------------- notes ---
+
+export interface NoteCover {
+  color?: string;
+  style?: string;
+}
 
 export interface Note {
   id: string;
@@ -101,6 +127,18 @@ export interface Note {
   pinned: boolean;
   /** soft-delete */
   deleted: boolean;
+  /** Quando la nota è finita nel cestino (ISO 8601), per restore/purge 30 giorni. */
+  deletedAt?: string | null;
+  /** Nota bloccata (gate PIN/biometria locale; il contenuto resta in chiaro su DB). */
+  locked?: boolean;
+  /** Tag libere per categorizzare senza cartelle. */
+  tags?: string[];
+  /** Promemoria (ISO 8601) o null. */
+  reminderAt?: string | null;
+  /** Archiviata: fuori dalla home ma non eliminata. */
+  archived?: boolean;
+  /** Cover personalizzata (colore/stile) o null. */
+  cover?: NoteCover | null;
   /** Contatore monotono per device — tie-break LWW. */
   revision: number;
   /** Device autore dell'ultima modifica — tie-break LWW. */
@@ -210,6 +248,12 @@ export function blocksToPlainText(content: NoteBlock[]): string {
         break;
       case 'math':
         parts.push(b.payload.latex);
+        break;
+      case 'audio':
+        parts.push(b.payload.transcript ?? '[audio]');
+        break;
+      case 'table':
+        parts.push(b.payload.rows.map((r) => r.join(' ')).join('\n'));
         break;
     }
   }

@@ -125,11 +125,41 @@ export interface ApiClient {
   // hwr — /api/hwr
   /** Riconoscimento formula manoscritta server-side (Workers AI vision). */
   hwr(imageDataUri: string): Promise<HwrResponse>;
+
+  // ai — /api/stt, /api/ocr, /api/ai/assist
+  /**
+   * Speech-to-text server-side (Workers AI Whisper).
+   * `audio`: data URI ("data:audio/mpeg;base64,...") oppure chiave allegato
+   * ("<userId>/<uuid>.ext") di un audio già caricato su R2.
+   */
+  stt(audioDataUriOrAttachmentKey: string): Promise<SttResponse>;
+  /** OCR server-side (Workers AI vision): estrae il testo leggibile da un'immagine. */
+  ocr(imageDataUri: string): Promise<OcrResponse>;
+  /** Operazioni LLM sul testo (Workers AI). */
+  aiAssist(text: string, op: AssistOp, targetLang?: string): Promise<AssistResponse>;
 }
 
 /** Risposta di POST /api/hwr: LaTeX ripulito della formula riconosciuta ("" se nessuna formula). */
 export interface HwrResponse {
   latex: string;
+}
+
+/** Risposta di POST /api/stt: testo trascritto ("" se nessuna parlata riconosciuta). */
+export interface SttResponse {
+  text: string;
+}
+
+/** Risposta di POST /api/ocr: testo leggibile estratto dall'immagine ("" se nessun testo). */
+export interface OcrResponse {
+  text: string;
+}
+
+/** Operazioni ammesse da POST /api/ai/assist. */
+export type AssistOp = 'summarize' | 'format' | 'translate';
+
+/** Risposta di POST /api/ai/assist: risultato elaborato dal modello. */
+export interface AssistResponse {
+  result: string;
 }
 
 export function createApiClient(
@@ -323,6 +353,20 @@ export function createApiClient(
     // ------------------------------------------------------------ hwr ----
     hwr: (imageDataUri) =>
       request<HwrResponse>('/api/hwr', { method: 'POST', body: { image: imageDataUri } }),
+
+    // ------------------------------------------------------------- ai ----
+    stt: (audioDataUriOrAttachmentKey) =>
+      request<SttResponse>('/api/stt', {
+        method: 'POST',
+        body: { audio: audioDataUriOrAttachmentKey },
+      }),
+    ocr: (imageDataUri) =>
+      request<OcrResponse>('/api/ocr', { method: 'POST', body: { image: imageDataUri } }),
+    aiAssist: (text, op, targetLang) =>
+      request<AssistResponse>('/api/ai/assist', {
+        method: 'POST',
+        body: targetLang !== undefined ? { text, op, targetLang } : { text, op },
+      }),
   };
 
   return client;
