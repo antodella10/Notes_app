@@ -37,7 +37,7 @@ npm run typecheck                        # tsc --noEmit
 |---|---|---|
 | `DB` | D1 binding `notes-db` | tutte le query (migrations in `migrations/`) |
 | `ATTACHMENTS` | R2 binding bucket `attachments` | upload/download allegati |
-| `AI` | Workers AI binding (`[ai]` in wrangler.toml) | HWR: `POST /api/hwr` con Llama 3.2 11B Vision |
+| `AI` | Workers AI binding (`[ai]` in wrangler.toml) | HWR: `POST /api/hwr`; STT: `POST /api/stt` (Whisper); OCR: `POST /api/ocr` (vision); assist: `POST /api/ai/assist` (LLM) |
 | `JWT_SECRET` | secret (`wrangler secret put` / `.dev.vars`) | firma/verifica JWT HMAC-SHA256 |
 | `ALLOWED_ORIGIN` | var (default `*`) | origini CORS, separate da virgola |
 
@@ -72,6 +72,9 @@ I campi delle righe sono in **snake_case** (`updated_at`, `folder_id`, …); in 
 | POST | `/api/attachments` | multipart campo `file` **oppure** JSON `{ filename, contentType?, dataBase64 }` | `201 { key, size, contentType }` |
 | GET | `/api/attachments/*key` | — | stream binario (solo se `key` inizia con `<userId>/`) |
 | POST | `/api/hwr` | `{ image: "data:image/png;base64,...." }` | `{ latex }` — LaTeX della formula manoscritta (Workers AI vision; al primo uso invia automaticamente il prompt `agree` per accettare i termini del modello) |
+| POST | `/api/stt` | `{ audio: "data:audio/mpeg;base64,...." }` **oppure** `{ audio: "<userId>/<uuid>.<ext>" }` (chiave allegato R2 del proprio utente, max ~25 MB) | `{ text }` — trascrizione speech-to-text (Workers AI `@cf/openai/whisper`) |
+| POST | `/api/ocr` | `{ image: "data:image/png;base64,...." }` (max ~8 MB) | `{ text }` — testo leggibile estratto dall'immagine (Workers AI vision; stesso flusso `agree` di `/api/hwr`) |
+| POST | `/api/ai/assist` | `{ text, op: "summarize" \| "format" \| "translate", targetLang? }` — `targetLang` usato solo da `translate` (default English); max 50k caratteri | `{ result }` — risultato del LLM (`@cf/meta/llama-3.1-8b-instruct`) |
 
 ### Sync — `POST /api/sync`
 
@@ -116,5 +119,6 @@ backend/worker/
         ├── folders.routes.ts    # CRUD cartelle
         ├── sync.routes.ts       # POST /api/sync (LWW)
         ├── attachments.routes.ts # upload/download R2 con ownership
-        └── hwr.routes.ts         # POST /api/hwr — HWR via Workers AI (Llama 3.2 11B Vision)
+        ├── hwr.routes.ts         # POST /api/hwr — HWR via Workers AI (Llama 3.2 11B Vision)
+        └── ai.routes.ts          # POST /api/stt (Whisper), /api/ocr (vision), /api/ai/assist (Llama 3.1 8B)
 ```
