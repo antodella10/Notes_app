@@ -4,17 +4,23 @@
 // blocco) tramite src/lib/attachments.ts → upload al prossimo syncNow.
 import { useEffect, useState } from 'react';
 
-import { Alert, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, ScrollView, Text, View } from 'react-native';
 
 import { router, useLocalSearchParams } from 'expo-router';
 
 import { Ionicons } from '@expo/vector-icons';
+
+import { ImageFormat, Skia, useCanvasRef } from '@shopify/react-native-skia';
+
+import { DEFAULT_GAP_MS, recognizeHybrid, type StrokePoint as HwrPoint } from '@note-app/math-engine';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useTheme } from '../../src/theme';
 
 import { useNotesStore } from '../../src/store/notes';
+
+import { useSettingsStore } from '../../src/store/settings';
 
 import { DrawCanvas } from '../../src/components/DrawCanvas';
 
@@ -36,6 +42,9 @@ export default function DrawScreen() {
   const [width, setWidth] = useState(4);
   const [eraser, setEraser] = useState(false);
   const [strokes, setStrokesState] = useState<Stroke[]>([]);
+  const [busy, setBusy] = useState(false);
+  // ref al canvas Skia: serve per rasterizzare gli stroke in PNG (makeImageSnapshot)
+  const canvasRef = useCanvasRef();
 
   const attachmentId = block?.type === 'drawing' ? block.payload.attachmentId : '';
 
@@ -83,6 +92,72 @@ export default function DrawScreen() {
     });
   };
 
+  /** Converte gli stroke del canvas in punti {x,y,t} per l'HWR (t sintetico: 16ms dentro lo stroke, salto > gapMs tra stroke). */
+  const strokesToHwrPoints = (ss: Stroke[]): HwrPoint[] => {
+    const pts: HwrPoint[] = [];
+    let t = 0;
+    for (const s of ss) {
+      if (s.eraser) continue; // la gomma non è inchiostro
+      if (pts.length > 0) t += DEFAULT_GAP_MS + 1; // penna alzata tra uno stroke e l'altro
+      for (const p of s.points) {
+        pts.push({ x: p.x, y: p.y, t });
+        t += 16;
+      }
+    }
+    return pts;
+  };
+
+  /** Rasterizza il canvas Skia in PNG base64 data URI (sfondo bianco, per il modello vision). */
+  const snapshotPngDataUri = (): string | null => {
+    try {
+      const snap = canvasRef.current?.makeImageSnapshot();
+      if (!snap) return null;
+      const surface = Skia.Surface.MakeOffscreen(snap.width(), snap.height());
+      if (surface) {
+        const c = surface.getCanvas();
+        c.clear(Skia.Color('#ffffff'));
+        c.drawImage(snap, 0, 0);
+        const img = surface.makeImageSnapshot();
+        const b64 = img.encodeToBase64(ImageFormat.PNG, 92);
+        return b64 ? `data:image/png;base64,${b64}` : null;
+      }
+      const b64 = snap.encodeToBase64(ImageFormat.PNG, 92);
+      return b64 ? `data:image/png;base64,${b64}` : null;
+    } catch {
+      return null;
+    }
+  };
+
+  /** Riconosce la formula disegnata (server → on-device → euristica) e crea un blocco math nella nota. */
+  const recognizeFormula = async () => {
+    if (!strokes.length) {
+      Alert.alert('Nessun tratto', 'Disegna una formula prima di riconoscere.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const imagePngBase64 = snapshotPngDataUri() ?? undefined;
+      const api = useSettingsStore.getState().getApi();
+      const res = await recognizeHybrid(strokesToHwrPoints(strokes), { api, imagePngBase64 });
+      if (!res.latex.trim()) {
+        Alert.alert('Nessuna formula', 'Non sono riuscito a riconoscere una formula nei tratti disegnati.');
+        return;
+      }
+      const sourceLabel =
+        res.source === 'server' ? 'Workers AI (server)' : res.source === 'device' ? 'modello on-device' : 'euristica locale';
+      // inserisce un nuovo blocco math nella nota con il LaTeX riconosciuto
+      useNotesStore.getState().addBlock(note.id, 'math', { latex: res.latex, hwrSource: res.source });
+      Alert.alert('Formula riconosciuta', `${res.latex}\n\nFonte: ${sourceLabel}`, [
+        { text: 'Vai alla nota', onPress: () => router.back() },
+        { text: 'Resta qui', style: 'cancel' },
+      ]);
+    } catch (e) {
+      Alert.alert('Riconoscimento non riuscito', e instanceof Error ? e.message : String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const undo = () => setStrokes(strokes.slice(0, -1));
   const clear = () =>
     Alert.alert('Cancella tutto', 'Tutti i tratti verranno rimossi.', [
@@ -100,6 +175,26 @@ export default function DrawScreen() {
         <Text style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: theme.colors.text }}>
           Disegna
         </Text>
+        <Pressable
+          onPress={() => void recognizeFormula()}
+          disabled={busy || !strokes.length}
+          hitSlop={8}
+          style={{ padding: 6 }}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={theme.colors.accent} />
+          ) : (
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: '700',
+                color: strokes.length ? theme.colors.accent : theme.colors.border,
+              }}
+            >
+              → ƒx
+            </Text>
+          )}
+        </Pressable>
         <Pressable onPress={undo} disabled={!strokes.length} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons
             name="arrow-undo-outline"
@@ -124,6 +219,7 @@ export default function DrawScreen() {
           color={color}
           strokeWidth={width}
           eraser={eraser}
+          canvasRef={canvasRef}
         />
       </View>
 
