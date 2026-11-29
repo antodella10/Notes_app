@@ -39,6 +39,8 @@ export default function TabsLayout() {
           tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" size={size} color={color} />,
         }}
       />
+      {/* Cestino: route raggiungibile dal drawer (push), nascosta dalla tab bar */}
+      <Tabs.Screen name="trash" options={{ href: null }} />
     </Tabs>
   );
 }
