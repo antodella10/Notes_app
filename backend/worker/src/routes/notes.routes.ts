@@ -10,6 +10,12 @@ function contentToJson(content: unknown, fallback = '[]'): string {
   return typeof content === 'string' ? content : JSON.stringify(content);
 }
 
+/** Campi JSON (tags/cover) possono arrivare come stringa JSON o come oggetto/array: salvare come TEXT JSON. */
+function jsonFieldToJson(value: unknown, fallback: string | null): string | null {
+  if (value === undefined || value === null) return fallback;
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 export function registerNoteRoutes(router: Router): void {
   // GET /api/notes?since=<iso>&folderId=<id> → note con updated_at > since (include quelle soft-deleted)
   router.get('/api/notes', async ({ req, env, user }) => {
@@ -41,8 +47,10 @@ export function registerNoteRoutes(router: Router): void {
     try {
       await env.DB
         .prepare(
-          `INSERT INTO notes (id, user_id, folder_id, title, content, plain_text, pinned, deleted, revision, device_id, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?, ?)`,
+          `INSERT INTO notes (id, user_id, folder_id, title, content, plain_text, pinned, deleted,
+                              deleted_at, locked, tags, reminder_at, archived, cover,
+                              revision, device_id, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
         )
         .bind(
           id,
@@ -52,6 +60,12 @@ export function registerNoteRoutes(router: Router): void {
           contentToJson(pick(body, 'content')),
           String(pick<string>(body, 'plainText', 'plain_text') ?? ''),
           pick<number>(body, 'pinned') ? 1 : 0,
+          pick<string>(body, 'deletedAt', 'deleted_at') ?? null,
+          pick<number>(body, 'locked') ? 1 : 0,
+          jsonFieldToJson(pick(body, 'tags'), '[]'),
+          pick<string>(body, 'reminderAt', 'reminder_at') ?? null,
+          pick<number>(body, 'archived') ? 1 : 0,
+          jsonFieldToJson(pick(body, 'cover'), null),
           pick<string>(body, 'deviceId', 'device_id') ?? null,
           createdAt,
           updatedAt,
@@ -83,7 +97,8 @@ export function registerNoteRoutes(router: Router): void {
     await env.DB
       .prepare(
         `UPDATE notes SET folder_id = ?, title = ?, content = ?, plain_text = ?, pinned = ?,
-           deleted = ?, device_id = ?, updated_at = ?, revision = revision + 1
+           deleted = ?, deleted_at = ?, locked = ?, tags = ?, reminder_at = ?, archived = ?, cover = ?,
+           device_id = ?, updated_at = ?, revision = revision + 1
          WHERE user_id = ? AND id = ?`,
       )
       .bind(
@@ -93,6 +108,12 @@ export function registerNoteRoutes(router: Router): void {
         String(pick<string>(body, 'plainText', 'plain_text') ?? existing.plain_text),
         (pick<number>(body, 'pinned') ?? existing.pinned) ? 1 : 0,
         pick<number>(body, 'deleted') ?? existing.deleted,
+        pick<string>(body, 'deletedAt', 'deleted_at') ?? existing.deleted_at,
+        (pick<number>(body, 'locked') ?? existing.locked) ? 1 : 0,
+        jsonFieldToJson(pick(body, 'tags'), existing.tags),
+        pick<string>(body, 'reminderAt', 'reminder_at') ?? existing.reminder_at,
+        (pick<number>(body, 'archived') ?? existing.archived) ? 1 : 0,
+        jsonFieldToJson(pick(body, 'cover'), existing.cover),
         pick<string>(body, 'deviceId', 'device_id') ?? existing.device_id,
         incomingUpdatedAt,
         user!.id,
@@ -112,17 +133,20 @@ export function registerNoteRoutes(router: Router): void {
     if (!existing) throw new HttpError(404, 'Nota non trovata', 'not_found');
 
     let updatedAt = nowIso();
+    let deletedAt: string | null = null;
     try {
       const body = await readJson(req);
       const ua = pick<string>(body, 'updatedAt', 'updated_at');
       if (ua) updatedAt = ua;
+      deletedAt = pick<string>(body, 'deletedAt', 'deleted_at') ?? updatedAt;
     } catch {
       /* body opzionale su DELETE */
     }
+    if (deletedAt === null) deletedAt = updatedAt;
 
     await env.DB
-      .prepare('UPDATE notes SET deleted = 1, updated_at = ?, revision = revision + 1 WHERE user_id = ? AND id = ?')
-      .bind(updatedAt, user!.id, params.id)
+      .prepare('UPDATE notes SET deleted = 1, deleted_at = ?, updated_at = ?, revision = revision + 1 WHERE user_id = ? AND id = ?')
+      .bind(deletedAt, updatedAt, user!.id, params.id)
       .run();
     const note = await env.DB.prepare('SELECT * FROM notes WHERE user_id = ? AND id = ?').bind(user!.id, params.id).first<NoteRow>();
     return json({ ok: true, note });

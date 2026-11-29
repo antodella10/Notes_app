@@ -25,6 +25,12 @@ interface NoteDTO {
   plainText: string;
   pinned: boolean;
   deleted: boolean;
+  deletedAt: string | null;
+  locked: boolean;
+  tags: string[];
+  reminderAt: string | null;
+  archived: boolean;
+  cover: { color?: string; style?: string } | null;
   revision: number;
   deviceId: string;
   createdAt: string;
@@ -51,6 +57,18 @@ function noteRowToNote(r: NoteRow): NoteDTO {
   } catch {
     content = [];
   }
+  let tags: string[] = [];
+  try {
+    tags = JSON.parse(r.tags || '[]');
+  } catch {
+    tags = [];
+  }
+  let cover: { color?: string; style?: string } | null = null;
+  try {
+    cover = r.cover ? JSON.parse(r.cover) : null;
+  } catch {
+    cover = null;
+  }
   return {
     id: r.id,
     userId: r.user_id,
@@ -60,6 +78,12 @@ function noteRowToNote(r: NoteRow): NoteDTO {
     plainText: r.plain_text,
     pinned: Number(r.pinned) === 1,
     deleted: Number(r.deleted) === 1,
+    deletedAt: r.deleted_at ?? null,
+    locked: Number(r.locked) === 1,
+    tags,
+    reminderAt: r.reminder_at ?? null,
+    archived: Number(r.archived) === 1,
+    cover,
     revision: r.revision,
     deviceId: r.device_id ?? '',
     createdAt: r.created_at,
@@ -100,6 +124,12 @@ function contentToJson(content: unknown, fallback = '[]'): string {
   return typeof content === 'string' ? content : JSON.stringify(content);
 }
 
+/** Campi JSON (tags/cover) in arrivo come oggetto/array o stringa JSON: salvare come TEXT JSON. */
+function jsonFieldToJson(value: unknown, fallback: string | null): string | null {
+  if (value === undefined || value === null) return fallback;
+  return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
 async function applyNoteChange(env: Env, userId: string, ch: ChangeItem): Promise<ApplyResult> {
   const id = pick<string>(ch, 'id');
   if (!id) return { status: 'ignored', noteId: String(ch['noteId'] ?? '') };
@@ -117,8 +147,10 @@ async function applyNoteChange(env: Env, userId: string, ch: ChangeItem): Promis
     }
     await env.DB
       .prepare(
-        `INSERT INTO notes (id, user_id, folder_id, title, content, plain_text, pinned, deleted, revision, device_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?, ?)`,
+        `INSERT INTO notes (id, user_id, folder_id, title, content, plain_text, pinned, deleted,
+                            deleted_at, locked, tags, reminder_at, archived, cover,
+                            revision, device_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?)`,
       )
       .bind(
         id,
@@ -128,6 +160,12 @@ async function applyNoteChange(env: Env, userId: string, ch: ChangeItem): Promis
         contentToJson(pick(ch, 'content')),
         String(pick<string>(ch, 'plain_text', 'plainText') ?? ''),
         pick(ch, 'pinned') ? 1 : 0,
+        pick<string>(ch, 'deleted_at', 'deletedAt') ?? null,
+        pick(ch, 'locked') ? 1 : 0,
+        jsonFieldToJson(pick(ch, 'tags'), '[]'),
+        pick<string>(ch, 'reminder_at', 'reminderAt') ?? null,
+        pick(ch, 'archived') ? 1 : 0,
+        jsonFieldToJson(pick(ch, 'cover'), null),
         pick<string>(ch, 'device_id', 'deviceId') ?? null,
         String(pick<string>(ch, 'created_at', 'createdAt') ?? updatedAt),
         updatedAt,
@@ -143,14 +181,15 @@ async function applyNoteChange(env: Env, userId: string, ch: ChangeItem): Promis
 
   if (isDelete) {
     await env.DB
-      .prepare('UPDATE notes SET deleted = 1, updated_at = ?, revision = revision + 1 WHERE user_id = ? AND id = ?')
-      .bind(updatedAt, userId, id)
+      .prepare('UPDATE notes SET deleted = 1, deleted_at = ?, updated_at = ?, revision = revision + 1 WHERE user_id = ? AND id = ?')
+      .bind(pick<string>(ch, 'deleted_at', 'deletedAt') ?? updatedAt, updatedAt, userId, id)
       .run();
   } else {
     await env.DB
       .prepare(
         `UPDATE notes SET folder_id = ?, title = ?, content = ?, plain_text = ?, pinned = ?,
-           deleted = 0, device_id = ?, updated_at = ?, revision = revision + 1
+           deleted = 0, deleted_at = NULL, locked = ?, tags = ?, reminder_at = ?, archived = ?, cover = ?,
+           device_id = ?, updated_at = ?, revision = revision + 1
          WHERE user_id = ? AND id = ?`,
       )
       .bind(
@@ -159,6 +198,11 @@ async function applyNoteChange(env: Env, userId: string, ch: ChangeItem): Promis
         contentToJson(pick(ch, 'content'), existing.content),
         String(pick<string>(ch, 'plain_text', 'plainText') ?? existing.plain_text),
         pick(ch, 'pinned') ? 1 : 0,
+        pick(ch, 'locked') ? 1 : 0,
+        jsonFieldToJson(pick(ch, 'tags'), existing.tags),
+        pick<string>(ch, 'reminder_at', 'reminderAt') ?? null,
+        pick(ch, 'archived') ? 1 : 0,
+        jsonFieldToJson(pick(ch, 'cover'), existing.cover),
         pick<string>(ch, 'device_id', 'deviceId') ?? existing.device_id,
         updatedAt,
         userId,

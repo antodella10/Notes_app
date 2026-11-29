@@ -48,6 +48,12 @@ export interface NoteRow {
   plain_text: string;
   pinned: number;
   deleted: number;
+  deleted_at: string | null; // quando è finita nel cestino (ISO 8601)
+  locked: number; // nota bloccata
+  tags: string; // JSON array di tag
+  reminder_at: string | null; // promemoria (ISO 8601)
+  archived: number; // archiviata
+  cover: string | null; // JSON {color?, style?} o null
   revision: number;
   device_id: string | null;
   created_at: string;

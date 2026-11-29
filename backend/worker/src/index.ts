@@ -1,5 +1,6 @@
 // Entry point del Worker: router minimale, CORS, helper JSON e composizione delle route.
 import { nowIso, requireAuth } from './auth';
+import { registerAiRoutes } from './routes/ai.routes';
 import { registerAttachmentRoutes } from './routes/attachments.routes';
 import { registerAuthRoutes } from './routes/auth.routes';
 import { registerFolderRoutes } from './routes/folders.routes';
@@ -141,6 +142,7 @@ registerFolderRoutes(router);
 registerSyncRoutes(router);
 registerAttachmentRoutes(router);
 registerHwrRoutes(router);
+registerAiRoutes(router);
 
 // ---------- worker ----------
 export default {
