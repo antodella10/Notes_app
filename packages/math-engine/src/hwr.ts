@@ -462,3 +462,95 @@ export function recognizeHeuristic(strokes: StrokePoint[], gapMs = DEFAULT_GAP_M
     : 0;
   return { latex: assembleLatex(recognized), confidence, symbols: recognized };
 }
+
+/* ------------------ HWR remoto (server) e pipeline ibrida -------------- */
+
+/** Origine del riconoscimento HWR. */
+export type HwrSource = 'server' | 'device' | 'heuristic';
+
+/** Contratto minimo del client API per chiamare l'endpoint HWR del server (es. ApiClient di @note-app/shared). */
+export interface HwrApiLike {
+  hwr(image: string): Promise<{ latex: string }>;
+}
+
+/** Risultato del riconoscimento remoto (server-side via Workers AI). */
+export interface RemoteRecognitionResult {
+  latex: string;
+  confidence: 1;
+  source: 'server';
+}
+
+/** Risultato del riconoscimento ibrido (server → on-device ONNX → euristica). */
+export interface HybridRecognitionResult {
+  latex: string;
+  /** 0..1 (1 = server, che non dà una confidenza numerica) */
+  confidence: number;
+  source: HwrSource;
+}
+
+export interface RecognizeHybridOptions {
+  /** Client API con metodo hwr(): se presente e imagePngBase64 è fornito, prova prima il server. */
+  api?: HwrApiLike;
+  /** Immagine PNG del disegno in data URI ("data:image/png;base64,..."). */
+  imagePngBase64?: string;
+  /** Soglia di gap temporale per la segmentazione (default DEFAULT_GAP_MS). */
+  gapMs?: number;
+}
+
+/** Pulisce l'output del modello remoto: rimuove code fence ```latex ... ``` e testo extra. */
+export function cleanRemoteLatex(raw: string): string {
+  let t = String(raw ?? '').trim();
+  const fence = /```[a-zA-Z]*\s*([\s\S]*?)```/.exec(t);
+  if (fence && fence[1] !== undefined) t = fence[1].trim();
+  t = t.replace(/^\$+/, '').replace(/\$+$/, '').trim();
+  return t;
+}
+
+/**
+ * Riconoscimento remoto: invia l'immagine PNG (data URI) al server (POST /api/hwr,
+ * Workers AI Llama 3.2 11B Vision) e ritorna il LaTeX ripulito con confidence 1.
+ */
+export async function recognizeRemote(
+  api: HwrApiLike,
+  imageBase64DataUri: string,
+): Promise<RemoteRecognitionResult> {
+  const res = await api.hwr(imageBase64DataUri);
+  return { latex: cleanRemoteLatex(res?.latex ?? ''), confidence: 1, source: 'server' };
+}
+
+/**
+ * Pipeline ibrida: prova prima il server (se `api` e `imagePngBase64` sono presenti),
+ * poi il modello ONNX on-device (se un modello reale è presente in src/assets),
+ * infine il fallback euristico locale (sempre disponibile, anche offline).
+ */
+export async function recognizeHybrid(
+  strokes: StrokePoint[],
+  opts: RecognizeHybridOptions = {},
+): Promise<HybridRecognitionResult> {
+  const gapMs = opts.gapMs ?? DEFAULT_GAP_MS;
+
+  // 1) server (Workers AI) — relique solo se abbiamo sia il client API sia l'immagine rasterizzata
+  if (opts.api && opts.imagePngBase64) {
+    try {
+      const remote = await recognizeRemote(opts.api, opts.imagePngBase64);
+      if (remote.latex.trim()) return remote;
+    } catch {
+      // offline / errore server / 401 → passa al riconoscimento on-device
+    }
+  }
+
+  // 2) on-device: modello ONNX solo se caricabile (math_ocr.onnx reale, non placeholder)
+  try {
+    await loadModel();
+    const local = await recognize(strokes, { useModel: true, gapMs });
+    if (local.latex.trim()) {
+      return { latex: local.latex, confidence: local.confidence, source: 'device' };
+    }
+  } catch {
+    // modello assente o non caricabile → fallback euristico
+  }
+
+  // 3) fallback euristico locale (funziona sempre, anche offline)
+  const fallback = recognizeHeuristic(strokes, gapMs);
+  return { latex: fallback.latex, confidence: fallback.confidence, source: 'heuristic' };
+}

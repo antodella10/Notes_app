@@ -75,7 +75,8 @@ export interface DrawingBlock extends BlockBase {
 
 export interface MathBlock extends BlockBase {
   type: 'math';
-  payload: { latex: string; result?: string };
+  /** hwrSource: origine del latex quando è stato riconosciuto da HWR (server = Workers AI, device = ONNX on-device, heuristic = fallback locale). */
+  payload: { latex: string; result?: string; hwrSource?: 'server' | 'device' | 'heuristic' };
 }
 
 export type NoteBlock =

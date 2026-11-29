@@ -3,6 +3,8 @@
 export interface Env {
   DB: D1Database;
   ATTACHMENTS: R2Bucket;
+  /** Workers AI (binding [ai] in wrangler.toml) — usato da POST /api/hwr (Llama 3.2 11B Vision). */
+  AI: Ai;
   JWT_SECRET: string;
   ALLOWED_ORIGIN?: string;
 }

@@ -2,21 +2,17 @@
   "name": "note-app",
   "version": "0.1.0",
   "private": true,
-  "description": "Math Notes - app note stile Samsung Notes con motore matematico integrato (CAS, grafici 2D/3D, riconoscimento simboli scritti a mano). Android + desktop (Expo web). Sync su Cloudflare (Worker + D1 + R2).",
-  "workspaces": [
-    "apps/*",
-    "packages/*",
-    "backend/*"
-  ],
+  "main": "apps/mobile/index.js",
+  "description": "Math Notes - app note stile Samsung Notes con motore matematico integrato (CAS, grafici 2D/3D, riconoscimento simboli scritti a mano). Android + desktop (Expo web). Sync su Cloudflare (Worker + D1).",
   "scripts": {
-    "dev": "npm run start --workspace apps/mobile",
-    "android": "npm run android --workspace apps/mobile",
-    "web": "npm run web --workspace apps/mobile",
-    "build:apk": "npm run build:apk --workspace apps/mobile",
-    "worker:dev": "npm run dev --workspace backend/worker",
-    "worker:deploy": "npm run deploy --workspace backend/worker",
+    "dev": "npm run start --prefix apps/mobile",
+    "android": "npm run android --prefix apps/mobile",
+    "web": "npm run web --prefix apps/mobile",
+    "build:apk": "npm run build:apk --prefix apps/mobile",
+    "worker:dev": "npm run dev --prefix backend/worker",
+    "worker:deploy": "npm run deploy --prefix backend/worker",
     "icons": "node scripts/generate-icons.mjs",
-    "typecheck": "npm run typecheck --workspaces --if-present"
+    "typecheck": "npm run typecheck --prefix apps/mobile"
   },
   "engines": {
     "node": ">=20"

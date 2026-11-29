@@ -121,6 +121,15 @@ export interface ApiClient {
   /** Scarica i byte dell'allegato (endpoint autenticato). */
   downloadAttachment(id: string): Promise<ArrayBuffer>;
   deleteAttachment(id: string): Promise<void>;
+
+  // hwr — /api/hwr
+  /** Riconoscimento formula manoscritta server-side (Workers AI vision). */
+  hwr(imageDataUri: string): Promise<HwrResponse>;
+}
+
+/** Risposta di POST /api/hwr: LaTeX ripulito della formula riconosciuta ("" se nessuna formula). */
+export interface HwrResponse {
+  latex: string;
 }
 
 export function createApiClient(
@@ -310,6 +319,10 @@ export function createApiClient(
     },
     deleteAttachment: (id) =>
       request<undefined>(`/api/attachments/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+    // ------------------------------------------------------------ hwr ----
+    hwr: (imageDataUri) =>
+      request<HwrResponse>('/api/hwr', { method: 'POST', body: { image: imageDataUri } }),
   };
 
   return client;

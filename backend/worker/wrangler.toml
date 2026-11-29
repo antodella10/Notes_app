@@ -7,14 +7,18 @@ compatibility_date = "2025-09-01"
 [[d1_databases]]
 binding = "DB"
 database_name = "notes-db"
-database_id = "00000000-0000-0000-0000-000000000000" # TODO: id reale da `wrangler d1 create notes-db`
+database_id = "8e31a147-ce1c-4e31-a0c0-c31b34601c4e" # creato via Cloudflare API (connector)
 migrations_dir = "migrations"
 
-# --- R2: bucket allegati ---
-# Crea il bucket con: wrangler r2 bucket create attachments
-[[r2_buckets]]
-binding = "ATTACHMENTS"
-bucket_name = "attachments"
+# --- R2: bucket allegati (disabilitato: R2 va abilitato da Dashboard) ---
+# Gli allegati vanno su D1 (tabella attachments, BLOB) finché R2 non è abilitato.
+# [[r2_buckets]]
+# binding = "ATTACHMENTS"
+# bucket_name = "attachments"
+
+# --- Workers AI: endpoint /api/hwr (riconoscimento formule scritte a mano) ---
+[ai]
+binding = "AI"
 
 [vars]
 # Origini CORS consentite (separate da virgola). "*" = tutte.

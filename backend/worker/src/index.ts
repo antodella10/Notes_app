@@ -3,6 +3,7 @@ import { nowIso, requireAuth } from './auth';
 import { registerAttachmentRoutes } from './routes/attachments.routes';
 import { registerAuthRoutes } from './routes/auth.routes';
 import { registerFolderRoutes } from './routes/folders.routes';
+import { registerHwrRoutes } from './routes/hwr.routes';
 import { registerNoteRoutes } from './routes/notes.routes';
 import { registerSyncRoutes } from './routes/sync.routes';
 import type { AuthUser, Env } from './types';
@@ -139,6 +140,7 @@ registerNoteRoutes(router);
 registerFolderRoutes(router);
 registerSyncRoutes(router);
 registerAttachmentRoutes(router);
+registerHwrRoutes(router);
 
 // ---------- worker ----------
 export default {

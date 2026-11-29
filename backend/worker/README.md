@@ -37,6 +37,7 @@ npm run typecheck                        # tsc --noEmit
 |---|---|---|
 | `DB` | D1 binding `notes-db` | tutte le query (migrations in `migrations/`) |
 | `ATTACHMENTS` | R2 binding bucket `attachments` | upload/download allegati |
+| `AI` | Workers AI binding (`[ai]` in wrangler.toml) | HWR: `POST /api/hwr` con Llama 3.2 11B Vision |
 | `JWT_SECRET` | secret (`wrangler secret put` / `.dev.vars`) | firma/verifica JWT HMAC-SHA256 |
 | `ALLOWED_ORIGIN` | var (default `*`) | origini CORS, separate da virgola |
 
@@ -70,6 +71,7 @@ I campi delle righe sono in **snake_case** (`updated_at`, `folder_id`, …); in 
 | POST | `/api/sync` | vedi sotto | `{ notes[], folders[], serverTime }` |
 | POST | `/api/attachments` | multipart campo `file` **oppure** JSON `{ filename, contentType?, dataBase64 }` | `201 { key, size, contentType }` |
 | GET | `/api/attachments/*key` | — | stream binario (solo se `key` inizia con `<userId>/`) |
+| POST | `/api/hwr` | `{ image: "data:image/png;base64,...." }` | `{ latex }` — LaTeX della formula manoscritta (Workers AI vision; al primo uso invia automaticamente il prompt `agree` per accettare i termini del modello) |
 
 ### Sync — `POST /api/sync`
 
@@ -91,18 +93,19 @@ Ogni change viene applicato solo se il suo `updated_at` è **maggiore** di quell
 ## Errori
 
 Formato uniforme: `{ "error": { "status": 400, "code": "bad_request", "message": "..." } }`.
-Codici principali: `bad_request`, `bad_json`, `unauthorized`, `forbidden`, `not_found`, `invalid_email`, `weak_password`, `email_taken`, `invalid_credentials`, `duplicate_id`, `internal`.
+Codici principali: `bad_request`, `bad_json`, `unauthorized`, `forbidden`, `not_found`, `invalid_email`, `weak_password`, `email_taken`, `invalid_credentials`, `duplicate_id`, `payload_too_large`, `ai_error`, `internal`.
 
 ## Struttura
 
 ```
 backend/worker/
-├── wrangler.toml            # binding D1 (notes-db) + R2 (attachments), vars
+├── wrangler.toml            # binding D1 (notes-db) + R2 (attachments) + AI (Workers AI), vars
 ├── package.json             # worker: dev/deploy/migrate/typecheck
 ├── tsconfig.json            # strict
 ├── .dev.vars.example        # JWT_SECRET per sviluppo locale
 ├── migrations/
-│   └── 0001_init.sql        # users, devices, folders, notes
+│   ├── 0001_init.sql        # users, devices, folders, notes
+│   └── 0002_attachments.sql # attachments (metadati + BLOB su D1)
 └── src/
     ├── index.ts             # worker: router, CORS, helper JSON
     ├── auth.ts              # PBKDF2 + JWT HMAC-SHA256 + middleware
@@ -112,5 +115,6 @@ backend/worker/
         ├── notes.routes.ts      # CRUD note (soft delete, LWW)
         ├── folders.routes.ts    # CRUD cartelle
         ├── sync.routes.ts       # POST /api/sync (LWW)
-        └── attachments.routes.ts # upload/download R2 con ownership
+        ├── attachments.routes.ts # upload/download R2 con ownership
+        └── hwr.routes.ts         # POST /api/hwr — HWR via Workers AI (Llama 3.2 11B Vision)
 ```
