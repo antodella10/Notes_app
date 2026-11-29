@@ -9,7 +9,8 @@ export type ToolbarAction =
   | 'checklist'
   | 'image'
   | 'draw'
-  | 'math';
+  | 'math'
+  | 'audio';
 
 interface ButtonDef {
   action: ToolbarAction;
@@ -26,6 +27,7 @@ const BUTTONS: ButtonDef[] = [
   { action: 'image', icon: 'image-outline' },
   { action: 'draw', icon: 'brush-outline' },
   { action: 'math', label: 'ƒx', labelStyle: { fontWeight: '700', fontStyle: 'italic' } },
+  { action: 'audio', icon: 'mic-outline' },
 ];
 
 interface Props {

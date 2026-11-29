@@ -1,8 +1,10 @@
 // Drawer laterale con l'elenco delle cartelle (stile Samsung Notes).
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import { useNotesStore } from '../store/notes';
+import { ensureDb, listNotesLocal } from '../lib/db';
 
 interface Props {
   visible: boolean;
@@ -19,9 +21,23 @@ export function FolderDrawer({ visible, onClose }: Props) {
   const countAll = notes.filter((n) => !n.deleted).length;
   const countOf = (fid: string) => notes.filter((n) => !n.deleted && n.folderId === fid).length;
 
+  // Conteggio del cestino dal DB (le note eliminate possono non essere nello store)
+  let trashCount = 0;
+  try {
+    ensureDb();
+    trashCount = listNotesLocal({ includeDeleted: true }).filter((n) => n.deleted).length;
+  } catch {
+    trashCount = 0;
+  }
+
   const pick = (id: string | null) => {
     setSelectedFolder(id);
     onClose();
+  };
+
+  const openTrash = () => {
+    onClose();
+    router.push('/trash');
   };
 
   const row = (label: string, count: number, selected: boolean, icon: keyof typeof Ionicons.glyphMap, onPress: () => void) => (
@@ -89,6 +105,29 @@ export function FolderDrawer({ visible, onClose }: Props) {
                 </Pressable>
               );
             })}
+            <View style={{ height: 1, backgroundColor: theme.colors.border, marginHorizontal: 16, marginVertical: 8 }} />
+            <Pressable
+              onPress={openTrash}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 }}
+            >
+              <Ionicons name="trash-outline" size={20} color={theme.colors.textSecondary} />
+              <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }}>Cestino</Text>
+              {trashCount > 0 ? (
+                <View
+                  style={{
+                    minWidth: 22,
+                    height: 20,
+                    paddingHorizontal: 7,
+                    borderRadius: 10,
+                    backgroundColor: theme.colors.chip,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Text style={{ fontSize: 12, fontWeight: '700', color: theme.colors.accent }}>{trashCount}</Text>
+                </View>
+              ) : null}
+            </Pressable>
           </ScrollView>
         </View>
       </View>

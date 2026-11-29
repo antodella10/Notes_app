@@ -1,15 +1,19 @@
-// Editor nota: titolo, blocchi di Note.content (text/checklist/image/drawing/math
-// — payload di @note-app/shared) e toolbar di formattazione in basso.
-// Immagini e disegni sono attachment locali (vedi src/lib/attachments.ts).
+// Editor nota: titolo, blocchi di Note.content (text/checklist/image/drawing/
+// math/audio/table — payload di @note-app/shared) e toolbar di formattazione in basso.
+// Immagini, disegni e audio sono attachment locali (vedi src/lib/attachments.ts);
+// promemoria (expo-notifications, src/lib/reminder.ts) e lock PIN/biometria
+// (src/lib/lock.ts) sono integrati in testa alla nota.
 import { useEffect, useRef, useState } from 'react';
 
 import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -33,7 +37,24 @@ import { EditorToolbar, type ToolbarAction } from '../../src/components/EditorTo
 
 import { MathBlock } from '../../src/components/MathBlock';
 
+import { AudioBlock } from '../../src/components/AudioBlock';
+import { TableBlock } from '../../src/components/TableBlock';
+
+import LockScreen from '../lock';
+
+import { PIN_MAX_LENGTH, isLockEnabled, isValidPin, lockNote, setupPin, unlockNote } from '../../src/lib/lock';
+
+import {
+  cancelNoteReminderAsync,
+  formatDateTimeInput,
+  parseDateTimeInput,
+  scheduleNoteReminderAsync,
+  syncNoteReminderAsync,
+} from '../../src/lib/reminder';
+
 import { ensureAttachmentUri, getAttachmentUri, loadDrawingStrokes, registerImageAsset } from '../../src/lib/attachments';
+
+import { MIME, exportImage, exportNoteFile, exportPdf, shareFile } from '../../src/lib/export';
 
 import type { NoteBlock, Stroke } from '../../src/types';
 
@@ -60,6 +81,24 @@ export default function NoteEditorScreen() {
   const togglePin = useNotesStore((s) => s.togglePin);
   const addBlock = useNotesStore((s) => s.addBlock);
   const activeRef = useRef<ActiveBlock | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // lock di sessione (#17): true dopo il primo sblocco PIN/biometria
+  const [unlocked, setUnlocked] = useState(false);
+  // promemoria (#10): modal con input data-ora
+  const [reminderOpen, setReminderOpen] = useState(false);
+  const [reminderInput, setReminderInput] = useState('');
+  const [reminderError, setReminderError] = useState<string | null>(null);
+  // setup PIN al primo "Blocca nota" (#17)
+  const [pinSetupOpen, setPinSetupOpen] = useState(false);
+  const [pinInput, setPinInput] = useState('');
+  const [unlockConfirmOpen, setUnlockConfirmOpen] = useState(false);
+
+  // Rialinea la notifica pianificata a note.reminderAt (idempotente).
+  useEffect(() => {
+    if (!note?.id) return;
+    const current = useNotesStore.getState().notes.find((n) => n.id === note.id);
+    void syncNoteReminderAsync(note.id, current?.title ?? '', note.reminderAt ?? null);
+  }, [note?.id, note?.reminderAt]);
 
   if (!note) {
     return (
@@ -76,6 +115,19 @@ export default function NoteEditorScreen() {
           <Text style={{ color: theme.colors.accent }}>Torna indietro</Text>
         </Pressable>
       </View>
+    );
+  }
+
+  // Nota bloccata e non ancora sbloccata in questa sessione: gate PIN/biometria
+  // (LockScreen di app/lock.tsx) prima di rivelare il contenuto.
+  if (note.locked && !unlocked) {
+    return (
+      <LockScreen
+        noteId={note.id}
+        noteTitle={note.title}
+        onSuccess={() => setUnlocked(true)}
+        onCancel={() => router.back()}
+      />
     );
   }
 
@@ -154,6 +206,9 @@ export default function NoteEditorScreen() {
       case 'math':
         addBlock(note.id, 'math');
         break;
+      case 'audio':
+        addBlock(note.id, 'audio', { attachmentId: '' });
+        break;
       case 'image':
         void pickImage();
         break;
@@ -164,6 +219,126 @@ export default function NoteEditorScreen() {
       }
     }
   };
+
+  // -------------------------------------------------------------- reminder ---
+
+  /** Apre il modal promemoria precompilato (data salvata o tra 1 ora). */
+  const openReminderModal = () => {
+    setReminderError(null);
+    const saved = note.reminderAt ? new Date(note.reminderAt) : null;
+    const base = saved && !isNaN(saved.getTime()) ? saved : new Date(Date.now() + 3600_000);
+    setReminderInput(formatDateTimeInput(base));
+    setReminderOpen(true);
+  };
+
+  const saveReminder = () => {
+    const d = parseDateTimeInput(reminderInput);
+    if (!d) {
+      setReminderError('Formato non valido: usa gg/mm/aaaa HH:mm');
+      return;
+    }
+    if (d.getTime() <= Date.now()) {
+      setReminderError('La data è nel passato.');
+      return;
+    }
+    const iso = d.toISOString();
+    updateNote(note.id, { reminderAt: iso });
+    setReminderOpen(false);
+    void scheduleNoteReminderAsync(note.id, note.title, iso).then((ok) => {
+      if (!ok) {
+        Alert.alert('Promemoria non attivo', 'Le notifiche sono state negate: abilitale nelle impostazioni di sistema.');
+      }
+    });
+  };
+
+  const clearReminder = () => {
+    updateNote(note.id, { reminderAt: null });
+    void cancelNoteReminderAsync(note.id);
+    setReminderOpen(false);
+  };
+
+  // ------------------------------------------------------------------ lock ---
+
+  /** "Blocca/Sblocca nota" dal menu ⋮: usa src/lib/lock.ts (PIN hash + biometria). */
+  const toggleLock = () => {
+    setMenuOpen(false);
+    if (note.locked) {
+      // rimozione del blocco: conferma con PIN
+      setUnlockConfirmOpen(true);
+      return;
+    }
+    if (!isLockEnabled()) {
+      // nessun PIN configurato: primo setup prima di bloccare
+      setPinInput('');
+      setPinSetupOpen(true);
+      return;
+    }
+    lockNote(note.id);
+    updateNote(note.id, { locked: true });
+    Alert.alert('Nota bloccata', 'Alla prossima apertura verrà richiesto il PIN o la biometria.');
+  };
+
+  const confirmPinSetup = () => {
+    if (!isValidPin(pinInput)) return;
+    try {
+      setupPin(pinInput);
+    } catch (e) {
+      Alert.alert('PIN non valido', e instanceof Error ? e.message : String(e));
+      return;
+    }
+    lockNote(note.id);
+    updateNote(note.id, { locked: true });
+    setPinSetupOpen(false);
+    Alert.alert('Nota bloccata', 'Alla prossima apertura verrà richiesto il PIN o la biometria.');
+  };
+
+  /** Avvolge le azioni di export/share: cattura gli errori in un Alert. */
+  const guardExport = (run: Promise<void>) => {
+    run.catch((e) => Alert.alert('Export non riuscito', e instanceof Error ? e.message : String(e)));
+  };
+
+  /** Genera il file (PDF/.txt/.md) e mostra il path, con azione "Condividi ora". */
+  const exportAs = (format: 'pdf' | 'txt' | 'md') => {
+    setMenuOpen(false);
+    guardExport(
+      (async () => {
+        const uri =
+          format === 'pdf' ? await exportPdf(note) : await exportNoteFile(note, format);
+        const label = format === 'pdf' ? 'PDF' : format === 'txt' ? 'Testo (.txt)' : 'Markdown (.md)';
+        Alert.alert('Export completato', `${label} salvato in:\n${uri}`, [
+          { text: 'OK', style: 'cancel' },
+          {
+            text: 'Condividi ora',
+            onPress: () => guardExport(shareFile(uri, MIME[format], note.title || 'Nota')),
+          },
+        ]);
+      })(),
+    );
+  };
+
+  /** Genera il file e apre direttamente la share sheet nativa. */
+  const shareAs = (format: 'pdf' | 'txt' | 'md' | 'svg') => {
+    setMenuOpen(false);
+    guardExport(
+      (async () => {
+        let uri: string | null;
+        if (format === 'svg') {
+          uri = await exportImage(note);
+          if (!uri) {
+            Alert.alert('Nessun disegno', 'La nota non contiene blocchi disegno.');
+            return;
+          }
+        } else {
+          uri =
+            format === 'pdf' ? await exportPdf(note) : await exportNoteFile(note, format);
+        }
+        await shareFile(uri, MIME[format], note.title || 'Nota');
+      })(),
+    );
+  };
+
+  const reminderDate = note.reminderAt ? new Date(note.reminderAt) : null;
+  const hasReminder = !!reminderDate && !isNaN(reminderDate.getTime());
 
   return (
     <KeyboardAvoidingView
@@ -184,6 +359,14 @@ export default function NoteEditorScreen() {
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </Pressable>
         <View style={{ flex: 1 }} />
+        {/* promemoria (#10): campanella per pianificare/vedere il reminder */}
+        <Pressable onPress={openReminderModal} hitSlop={8} style={{ padding: 6 }}>
+          <Ionicons
+            name="notifications-outline"
+            size={20}
+            color={hasReminder ? theme.colors.accent : theme.colors.textSecondary}
+          />
+        </Pressable>
         <Pressable onPress={() => togglePin(note.id)} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons
             name={note.pinned ? 'pin' : 'pin-outline'}
@@ -210,6 +393,9 @@ export default function NoteEditorScreen() {
         >
           <Ionicons name="trash-outline" size={20} color={theme.colors.danger} />
         </Pressable>
+        <Pressable onPress={() => setMenuOpen((v) => !v)} hitSlop={8} style={{ padding: 6 }}>
+          <Ionicons name="ellipsis-vertical" size={20} color={theme.colors.text} />
+        </Pressable>
       </View>
 
       <ScrollView
@@ -227,6 +413,19 @@ export default function NoteEditorScreen() {
         <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 4, marginBottom: 10 }}>
           {formatDate(note.updatedAt)}
         </Text>
+
+        {/* promemoria attivo: chip con data/ora, tap per modificarlo */}
+        {hasReminder && reminderDate ? (
+          <Pressable
+            onPress={openReminderModal}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}
+          >
+            <Ionicons name="alarm-outline" size={14} color={theme.colors.accent} />
+            <Text style={{ color: theme.colors.accent, fontSize: 13 }}>
+              Promemoria: {formatDateTimeInput(reminderDate)}
+            </Text>
+          </Pressable>
+        ) : null}
 
         {note.content.map((b) => (
           <BlockEditor key={b.id} noteId={note.id} block={b} registerActive={registerActive} />
@@ -248,9 +447,253 @@ export default function NoteEditorScreen() {
       >
         <EditorToolbar onAction={handleAction} />
       </View>
+
+      {/* menu ⋮ export/share — backdrop trasparente chiude al tap fuori */}
+      {menuOpen ? (
+        <Pressable style={StyleSheet.absoluteFill} onPress={() => setMenuOpen(false)}>
+          <View
+            style={{
+              position: 'absolute',
+              top: insets.top + 52,
+              right: 12,
+              minWidth: 230,
+              backgroundColor: theme.colors.card,
+              borderRadius: theme.radius.card,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              paddingVertical: 8,
+              elevation: 8,
+            }}
+            onStartShouldSetResponder={() => true}
+          >
+            <Text style={[menuStyles.section, { color: theme.colors.textSecondary }]}>NOTA</Text>
+            <MenuRow
+              icon="grid-outline"
+              label="Inserisci tabella"
+              theme={theme}
+              onPress={() => {
+                setMenuOpen(false);
+                addBlock(note.id, 'table', { rows: [['', ''], ['', '']] });
+              }}
+            />
+            <MenuRow
+              icon={note.locked ? 'lock-open-outline' : 'lock-closed-outline'}
+              label={note.locked ? 'Sblocca nota' : 'Blocca nota'}
+              theme={theme}
+              onPress={toggleLock}
+            />
+            <Text style={[menuStyles.section, { color: theme.colors.textSecondary }]}>ESPORTA</Text>
+            <MenuRow icon="document-text-outline" label="Esporta PDF" theme={theme} onPress={() => exportAs('pdf')} />
+            <MenuRow icon="document-outline" label="Esporta .txt" theme={theme} onPress={() => exportAs('txt')} />
+            <MenuRow icon="logo-markdown" label="Esporta .md" theme={theme} onPress={() => exportAs('md')} />
+            <Text style={[menuStyles.section, { color: theme.colors.textSecondary }]}>CONDIVIDI</Text>
+            <MenuRow icon="share-social-outline" label="Condividi PDF" theme={theme} onPress={() => shareAs('pdf')} />
+            <MenuRow icon="share-social-outline" label="Condividi .txt" theme={theme} onPress={() => shareAs('txt')} />
+            <MenuRow icon="share-social-outline" label="Condividi .md" theme={theme} onPress={() => shareAs('md')} />
+            <MenuRow
+              icon="brush-outline"
+              label="Condividi disegno (.svg)"
+              theme={theme}
+              onPress={() => shareAs('svg')}
+            />
+          </View>
+        </Pressable>
+      ) : null}
+
+      {/* modal promemoria (#10): input data-ora + salva/rimuovi */}
+      <Modal visible={reminderOpen} transparent animationType="fade" onRequestClose={() => setReminderOpen(false)}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }]}
+          onPress={() => setReminderOpen(false)}
+        >
+          <View
+            onStartShouldSetResponder={() => true}
+            style={{
+              width: '88%',
+              backgroundColor: theme.colors.card,
+              borderRadius: theme.radius.card,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              padding: 16,
+            }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '700', color: theme.colors.text }}>Promemoria</Text>
+            <Text style={{ marginTop: 4, fontSize: 13, color: theme.colors.textSecondary }}>
+              Notifica locale alla data/ora scelta (formato gg/mm/aaaa HH:mm).
+            </Text>
+            <TextInput
+              value={reminderInput}
+              onChangeText={setReminderInput}
+              placeholder="gg/mm/aaaa HH:mm"
+              placeholderTextColor={theme.colors.textSecondary}
+              style={{
+                marginTop: 12,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radius.button,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontSize: 15,
+                color: theme.colors.text,
+                backgroundColor: theme.colors.inputBg,
+              }}
+            />
+            <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+              <Pressable onPress={() => setReminderInput(formatDateTimeInput(new Date(Date.now() + 3600_000)))}>
+                <Text style={{ color: theme.colors.accent, fontSize: 13 }}>Tra 1 ora</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  const d = new Date();
+                  d.setDate(d.getDate() + 1);
+                  d.setHours(9, 0, 0, 0);
+                  setReminderInput(formatDateTimeInput(d));
+                }}
+              >
+                <Text style={{ color: theme.colors.accent, fontSize: 13 }}>Domani 9:00</Text>
+              </Pressable>
+            </View>
+            {reminderError ? (
+              <Text style={{ color: theme.colors.danger, fontSize: 13, marginTop: 8 }}>{reminderError}</Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 18, marginTop: 14 }}>
+              {note.reminderAt ? (
+                <Pressable onPress={clearReminder} hitSlop={8}>
+                  <Text style={{ color: theme.colors.danger, fontSize: 15, fontWeight: '600' }}>Rimuovi</Text>
+                </Pressable>
+              ) : null}
+              <Pressable onPress={() => setReminderOpen(false)} hitSlop={8}>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 15 }}>Annulla</Text>
+              </Pressable>
+              <Pressable onPress={saveReminder} hitSlop={8}>
+                <Text style={{ color: theme.colors.accent, fontSize: 15, fontWeight: '600' }}>Salva</Text>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* setup PIN al primo "Blocca nota" (#17) */}
+      <Modal visible={pinSetupOpen} transparent animationType="fade" onRequestClose={() => setPinSetupOpen(false)}>
+        <Pressable
+          style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center' }]}
+          onPress={() => setPinSetupOpen(false)}
+        >
+          <View
+            onStartShouldSetResponder={() => true}
+            style={{
+              width: '82%',
+              backgroundColor: theme.colors.card,
+              borderRadius: theme.radius.card,
+              borderWidth: 1,
+              borderColor: theme.colors.border,
+              padding: 16,
+            }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: '700', color: theme.colors.text }}>Imposta PIN di blocco</Text>
+            <Text style={{ marginTop: 4, fontSize: 13, color: theme.colors.textSecondary }}>
+              PIN di {PIN_MAX_LENGTH} cifre al massimo, usato per sbloccare le note bloccate.
+            </Text>
+            <TextInput
+              value={pinInput}
+              onChangeText={setPinInput}
+              keyboardType="number-pad"
+              secureTextEntry
+              maxLength={PIN_MAX_LENGTH}
+              placeholder="PIN"
+              placeholderTextColor={theme.colors.textSecondary}
+              style={{
+                marginTop: 12,
+                borderWidth: 1,
+                borderColor: theme.colors.border,
+                borderRadius: theme.radius.button,
+                paddingHorizontal: 12,
+                paddingVertical: 8,
+                fontSize: 18,
+                letterSpacing: 4,
+                color: theme.colors.text,
+                backgroundColor: theme.colors.inputBg,
+              }}
+            />
+            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 18, marginTop: 14 }}>
+              <Pressable onPress={() => setPinSetupOpen(false)} hitSlop={8}>
+                <Text style={{ color: theme.colors.textSecondary, fontSize: 15 }}>Annulla</Text>
+              </Pressable>
+              <Pressable onPress={confirmPinSetup} disabled={!isValidPin(pinInput)} hitSlop={8}>
+                <Text
+                  style={{
+                    color: isValidPin(pinInput) ? theme.colors.accent : theme.colors.textSecondary,
+                    fontSize: 15,
+                    fontWeight: '600',
+                  }}
+                >
+                  Blocca la nota
+                </Text>
+              </Pressable>
+            </View>
+          </View>
+        </Pressable>
+      </Modal>
+
+      {/* conferma PIN per rimuovere il blocco (#17) */}
+      <Modal visible={unlockConfirmOpen} animationType="fade" onRequestClose={() => setUnlockConfirmOpen(false)}>
+        <LockScreen
+          noteId={note.id}
+          noteTitle={note.title}
+          cancellable
+          autoBiometric={false}
+          onSuccess={() => {
+            unlockNote(note.id);
+            updateNote(note.id, { locked: false });
+            setUnlockConfirmOpen(false);
+          }}
+          onCancel={() => setUnlockConfirmOpen(false)}
+        />
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
+
+/** Riga del menu ⋮ export/share. */
+function MenuRow({
+  icon,
+  label,
+  theme,
+  onPress,
+}: {
+  icon: React.ComponentProps<typeof Ionicons>['name'];
+  label: string;
+  theme: ReturnType<typeof useTheme>;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: 10,
+        paddingHorizontal: 14,
+        paddingVertical: 9,
+        backgroundColor: pressed ? theme.colors.chip : 'transparent',
+      })}
+    >
+      <Ionicons name={icon} size={17} color={theme.colors.textSecondary} />
+      <Text style={{ color: theme.colors.text, fontSize: 15 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const menuStyles = StyleSheet.create({
+  section: {
+    fontSize: 11,
+    fontWeight: '700',
+    letterSpacing: 0.8,
+    paddingHorizontal: 14,
+    paddingTop: 6,
+    paddingBottom: 2,
+  },
+});
 
 // ---------------------------------------------------------------------------
 
@@ -367,6 +810,23 @@ function BlockEditor({
       <MathBlock
         value={block.payload}
         onChange={(v) => updateBlock(noteId, block.id, v)}
+      />
+    );
+  } else if (block.type === 'audio') {
+    body = (
+      <AudioBlock
+        noteId={noteId}
+        blockId={block.id}
+        attachmentId={block.payload.attachmentId}
+        durationMs={block.payload.durationMs}
+        onChange={(p) => updateBlock(noteId, block.id, p)}
+      />
+    );
+  } else if (block.type === 'table') {
+    body = (
+      <TableBlock
+        rows={block.payload.rows}
+        onChange={(rows) => updateBlock(noteId, block.id, { rows })}
       />
     );
   }
