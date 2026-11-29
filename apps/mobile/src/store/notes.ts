@@ -35,6 +35,32 @@ function sortNotes(ns: Note[]): Note[] {
   );
 }
 
+// ---------------------------------------------- vista home (parity #4) ----
+
+export type ViewMode = 'list' | 'grid';
+
+/** Ordinamenti selezionabili della home (le note fissate restano comunque in cima). */
+export type SortBy = 'updatedAt-desc' | 'updatedAt-asc' | 'createdAt' | 'title';
+
+function noteSortTitle(n: Note): string {
+  return (n.title.trim() || 'Nota senza titolo').toLowerCase();
+}
+
+/** Confronto tra note per l'ordinamento scelto nella home. */
+export function compareNotes(a: Note, b: Note, sortBy: SortBy): number {
+  switch (sortBy) {
+    case 'updatedAt-asc':
+      return a.updatedAt.localeCompare(b.updatedAt);
+    case 'createdAt':
+      return b.createdAt.localeCompare(a.createdAt);
+    case 'title':
+      return noteSortTitle(a).localeCompare(noteSortTitle(b));
+    case 'updatedAt-desc':
+    default:
+      return b.updatedAt.localeCompare(a.updatedAt);
+  }
+}
+
 function localUserId(): string {
   return getUserId() ?? 'local';
 }
@@ -58,6 +84,10 @@ function defaultPayload(type: NoteBlock['type']): NoteBlockPayload {
       return { attachmentId: '' };
     case 'math':
       return { latex: '' };
+    case 'audio':
+      return { attachmentId: '' };
+    case 'table':
+      return { rows: [['', ''], ['', '']] };
   }
 }
 
@@ -67,6 +97,12 @@ export interface NotesState {
   folders: LocalFolder[];
   selectedFolderId: string | null;
   searchQuery: string;
+  /** Vista home: lista o griglia 2 colonne (parity #4). */
+  viewMode: ViewMode;
+  /** Ordinamento home selezionabile (parity #4). */
+  sortBy: SortBy;
+  /** Id delle note selezionate in multi-selezione (parity #32). */
+  selection: Set<string>;
   syncing: boolean;
   syncError: string | null;
   lastSyncInfo: string | null;
@@ -78,6 +114,15 @@ export interface NotesState {
   updateNote: (id: string, patch: Partial<Note>) => void;
   deleteNote: (id: string) => void;
   togglePin: (id: string) => void;
+
+  setViewMode: (mode: ViewMode) => void;
+  setSortBy: (sort: SortBy) => void;
+  startSelection: (id: string) => void;
+  toggleSelection: (id: string) => void;
+  clearSelection: () => void;
+  moveNotesToFolder: (ids: string[], folderId: string | null) => void;
+  deleteNotes: (ids: string[]) => void;
+  setNotesPinned: (ids: string[], pinned: boolean) => void;
 
   addBlock: (noteId: string, type: NoteBlock['type'], payload?: NoteBlockPayload) => string;
   updateBlock: (noteId: string, blockId: string, payload: NoteBlockPayload) => void;
@@ -97,6 +142,9 @@ export const useNotesStore = create<NotesState>((set, get) => ({
   folders: [],
   selectedFolderId: null,
   searchQuery: '',
+  viewMode: 'list',
+  sortBy: 'updatedAt-desc',
+  selection: new Set<string>(),
   syncing: false,
   syncError: null,
   lastSyncInfo: null,
@@ -169,12 +217,47 @@ export const useNotesStore = create<NotesState>((set, get) => ({
 
   deleteNote: (id) =>
     set((s) => ({
-      notes: s.notes.map((n) => (n.id === id ? commit({ ...n, deleted: true }) : n)),
+      // soft-delete: la nota va nel cestino (deletedAt per il purge a 30 giorni)
+      notes: s.notes.map((n) =>
+        n.id === id ? commit({ ...n, deleted: true, deletedAt: nowIso() }) : n,
+      ),
     })),
 
   togglePin: (id) =>
     set((s) => ({
       notes: s.notes.map((n) => (n.id === id ? commit({ ...n, pinned: !n.pinned }) : n)),
+    })),
+
+  setViewMode: (mode) => set({ viewMode: mode }),
+  setSortBy: (sort) => set({ sortBy: sort }),
+
+  startSelection: (id) => set({ selection: new Set([id]) }),
+
+  toggleSelection: (id) =>
+    set((s) => {
+      const next = new Set(s.selection);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return { selection: next };
+    }),
+
+  clearSelection: () => set({ selection: new Set<string>() }),
+
+  moveNotesToFolder: (ids, folderId) =>
+    set((s) => ({
+      notes: s.notes.map((n) => (ids.includes(n.id) ? commit({ ...n, folderId }) : n)),
+    })),
+
+  deleteNotes: (ids) =>
+    set((s) => ({
+      notes: s.notes.map((n) =>
+        ids.includes(n.id) ? commit({ ...n, deleted: true, deletedAt: nowIso() }) : n,
+      ),
+    })),
+
+  setNotesPinned: (ids, pinned) =>
+    set((s) => ({
+      notes: s.notes.map((n) => (ids.includes(n.id) ? commit({ ...n, pinned }) : n)),
     })),
 
   addBlock: (noteId, type, payload) => {
@@ -293,6 +376,7 @@ export function selectVisibleNotes(s: {
   const q = s.searchQuery.trim().toLowerCase();
   return s.notes.filter((n) => {
     if (n.deleted) return false;
+    if (n.archived) return false; // le note archiviate restano fuori dalla home
     if (s.selectedFolderId && n.folderId !== s.selectedFolderId) return false;
     if (!q) return true;
     const hay = `${n.title} ${n.plainText}`.toLowerCase();
