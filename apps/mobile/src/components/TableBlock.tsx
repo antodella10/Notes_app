@@ -60,7 +60,14 @@ export function TableBlock({ rows, onChange }: TableBlockProps) {
   return (
     <View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-        <View>
+        <View
+          style={{
+            borderWidth: 1,
+            borderColor: theme.colors.border,
+            borderRadius: theme.radius.button,
+            overflow: 'hidden',
+          }}
+        >
           {grid.map((row, r) => (
             <View key={r} style={{ flexDirection: 'row' }}>
               {row.map((cell, c) => (

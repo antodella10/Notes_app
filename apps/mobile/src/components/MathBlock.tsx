@@ -123,10 +123,8 @@ export function MathBlock({ value, onChange }: Props) {
   return (
     <View
       style={{
-        borderWidth: 1,
-        borderColor: theme.colors.border,
         borderRadius: theme.radius.card,
-        padding: 10,
+        padding: 12,
         backgroundColor: theme.colors.card,
       }}
     >
@@ -142,9 +140,10 @@ export function MathBlock({ value, onChange }: Props) {
           fontFamily: mono,
           fontSize: 15,
           color: theme.colors.text,
-          borderBottomWidth: 1,
-          borderBottomColor: theme.colors.border,
-          paddingVertical: 6,
+          backgroundColor: theme.colors.inputBg,
+          borderRadius: theme.radius.button,
+          paddingHorizontal: 12,
+          paddingVertical: 8,
         }}
       />
 

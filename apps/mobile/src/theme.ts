@@ -2,12 +2,15 @@ import { createContext, useContext } from 'react';
 import type { ColorSchemeName } from 'react-native';
 
 /**
- * Palette stile Samsung Notes:
- *  - light: sfondo #f7f7f7, card bianca, accento #3b7ded, radius 12
- *  - dark: variante scura coerente
+ * One UI 7/8 design tokens — vedi docs/DESIGN-SPEC.md (single source of truth).
+ * Light: bg #F7F7F7, list surface #FFF, search pill #EFEFF1, accent #3B7DED.
+ * Dark:  bg #000, card #1C1C1E, accent #5B8DEF.
+ * No shadows in One UI: solo FAB e menu floating hanno elevation.
  */
 export interface ThemeColors {
   background: string;
+  /** superficie "piatta" delle liste e della pagina editor (bianca in light) */
+  surface: string;
   card: string;
   text: string;
   textSecondary: string;
@@ -24,45 +27,47 @@ export interface ThemeColors {
 export interface Theme {
   dark: boolean;
   colors: ThemeColors;
-  radius: { card: number; button: number };
+  radius: { card: number; button: number; pill: number; thumb: number };
 }
 
 export const lightTheme: Theme = {
   dark: false,
   colors: {
-    background: '#f7f7f7',
-    card: '#ffffff',
-    text: '#1a1a1a',
-    textSecondary: '#8a8a8a',
-    accent: '#3b7ded',
-    border: '#ececec',
-    danger: '#e03131',
-    chip: '#eef3fc',
-    searchBg: '#ffffff',
-    inputBg: '#ffffff',
-    fabText: '#ffffff',
-    toolbarBg: '#ffffff',
+    background: '#F7F7F7',
+    surface: '#FFFFFF',
+    card: '#FFFFFF',
+    text: '#000000',
+    textSecondary: 'rgba(0,0,0,0.55)',
+    accent: '#3B7DED',
+    border: 'rgba(0,0,0,0.08)',
+    danger: '#E03131',
+    chip: '#EFEFF1',
+    searchBg: '#EFEFF1',
+    inputBg: '#EFEFF1',
+    fabText: '#FFFFFF',
+    toolbarBg: '#FFFFFF',
   },
-  radius: { card: 12, button: 10 },
+  radius: { card: 16, button: 12, pill: 999, thumb: 16 },
 };
 
 export const darkTheme: Theme = {
   dark: true,
   colors: {
-    background: '#0f0f10',
-    card: '#1c1c1e',
-    text: '#f2f2f2',
-    textSecondary: '#9a9a9a',
-    accent: '#5b8def',
-    border: '#2c2c2e',
-    danger: '#ff6b6b',
-    chip: '#26303f',
-    searchBg: '#1c1c1e',
-    inputBg: '#262628',
-    fabText: '#ffffff',
-    toolbarBg: '#1c1c1e',
+    background: '#000000',
+    surface: '#000000',
+    card: '#1C1C1E',
+    text: '#FFFFFF',
+    textSecondary: 'rgba(255,255,255,0.55)',
+    accent: '#5B8DEF',
+    border: 'rgba(255,255,255,0.12)',
+    danger: '#FF6B6B',
+    chip: '#1C1C1E',
+    searchBg: '#1C1C1E',
+    inputBg: '#1C1C1E',
+    fabText: '#FFFFFF',
+    toolbarBg: '#1C1C1E',
   },
-  radius: { card: 12, button: 10 },
+  radius: { card: 16, button: 12, pill: 999, thumb: 16 },
 };
 
 export type ThemeMode = 'light' | 'dark' | 'system';

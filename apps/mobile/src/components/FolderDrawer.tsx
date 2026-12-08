@@ -1,5 +1,7 @@
 // Drawer laterale con l'elenco delle cartelle (stile Samsung Notes).
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
@@ -13,6 +15,7 @@ interface Props {
 
 export function FolderDrawer({ visible, onClose }: Props) {
   const theme = useTheme();
+  const insets = useSafeAreaInsets();
   const folders = useNotesStore((s) => s.folders);
   const notes = useNotesStore((s) => s.notes);
   const selectedFolderId = useNotesStore((s) => s.selectedFolderId);
@@ -53,7 +56,7 @@ export function FolderDrawer({ visible, onClose }: Props) {
       }}
     >
       <Ionicons name={icon} size={20} color={selected ? theme.colors.accent : theme.colors.textSecondary} />
-      <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }}>{label}</Text>
+      <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }}>{label}</Text>
       <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>{count}</Text>
     </Pressable>
   );
@@ -64,18 +67,14 @@ export function FolderDrawer({ visible, onClose }: Props) {
         <Pressable style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: 'rgba(0,0,0,0.35)' }} onPress={onClose} />
         <View
           style={{
-            width: 280,
+            width: 300,
             height: '100%',
             backgroundColor: theme.colors.card,
-            paddingTop: 56,
-            shadowColor: '#000',
-            shadowOpacity: 0.25,
-            shadowRadius: 16,
-            elevation: 16,
+            paddingTop: insets.top + 16,
           }}
         >
           <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 16, paddingBottom: 10 }}>
-            <Text style={{ flex: 1, fontSize: 18, fontWeight: '800', color: theme.colors.text }}>Cartelle</Text>
+            <Text style={{ flex: 1, fontSize: 20, fontWeight: '800', color: theme.colors.text }}>Cartelle</Text>
             <Pressable onPress={onClose} hitSlop={8}>
               <Ionicons name="close" size={22} color={theme.colors.textSecondary} />
             </Pressable>
@@ -100,7 +99,7 @@ export function FolderDrawer({ visible, onClose }: Props) {
                   <View style={{ width: 20, height: 20, borderRadius: 6, backgroundColor: color, alignItems: 'center', justifyContent: 'center' }}>
                     <Ionicons name="folder" size={12} color="#fff" />
                   </View>
-                  <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }} numberOfLines={1}>{f.name}</Text>
+                  <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }} numberOfLines={1}>{f.name}</Text>
                   <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>{countOf(f.id)}</Text>
                 </Pressable>
               );
@@ -111,7 +110,7 @@ export function FolderDrawer({ visible, onClose }: Props) {
               style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 13 }}
             >
               <Ionicons name="trash-outline" size={20} color={theme.colors.textSecondary} />
-              <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }}>Cestino</Text>
+              <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }}>Cestino</Text>
               {trashCount > 0 ? (
                 <View
                   style={{

@@ -1,7 +1,7 @@
 // Card nota della home: variante lista (titolo/preview/data/pin) e variante
 // griglia (thumbnail dal primo blocco image/drawing, altrimenti l'iniziale del
 // titolo). In multi-selezione mostra il checkbox (stato `selected`).
-import { Image, Pressable, View, Text } from 'react-native';
+import { Image, Pressable, StyleSheet, View, Text } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../theme';
 import type { Note } from '../types';
@@ -92,24 +92,14 @@ export function NoteCard({ note, view = 'list', selected = false, selecting = fa
   const preview = previewOf(note);
   const title = note.title.trim() || 'Nota senza titolo';
 
-  const cardStyle = {
-    backgroundColor: theme.colors.card,
-    borderRadius: theme.radius.card,
-    opacity: 1,
-    shadowColor: '#000' as const,
-    shadowOpacity: theme.dark ? 0 : 0.06,
-    shadowRadius: 8,
-    shadowOffset: { width: 0, height: 2 } as const,
-    elevation: theme.dark ? 0 : 2,
-  };
-
   if (view === 'grid') {
     return (
       <Pressable
         onPress={onPress}
         onLongPress={onLongPress}
         style={({ pressed }) => ({
-          ...cardStyle,
+          backgroundColor: theme.colors.card,
+          borderRadius: theme.radius.card,
           opacity: pressed ? 0.85 : 1,
           overflow: 'hidden' as const,
           borderWidth: selected ? 2 : 0,
@@ -144,11 +134,11 @@ export function NoteCard({ note, view = 'list', selected = false, selecting = fa
       onPress={onPress}
       onLongPress={onLongPress}
       style={({ pressed }) => ({
-        ...cardStyle,
-        padding: 14,
-        marginHorizontal: 16,
-        marginVertical: 6,
-        opacity: pressed ? 0.85 : 1,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        borderBottomWidth: StyleSheet.hairlineWidth,
+        borderBottomColor: theme.colors.border,
+        opacity: pressed ? 0.6 : 1,
       })}
     >
       <View style={{ flexDirection: 'row', alignItems: selecting ? 'flex-start' : 'center' }}>
