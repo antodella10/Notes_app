@@ -107,7 +107,7 @@ export default function NoteEditorScreen() {
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.surface,
         }}
       >
         <Text style={{ color: theme.colors.textSecondary }}>Nota non trovata.</Text>
@@ -342,7 +342,7 @@ export default function NoteEditorScreen() {
 
   return (
     <KeyboardAvoidingView
-      style={{ flex: 1, backgroundColor: theme.colors.background }}
+      style={{ flex: 1, backgroundColor: theme.colors.surface }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* header */}
@@ -363,14 +363,14 @@ export default function NoteEditorScreen() {
         <Pressable onPress={openReminderModal} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons
             name="notifications-outline"
-            size={20}
+            size={22}
             color={hasReminder ? theme.colors.accent : theme.colors.textSecondary}
           />
         </Pressable>
         <Pressable onPress={() => togglePin(note.id)} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons
             name={note.pinned ? 'pin' : 'pin-outline'}
-            size={20}
+            size={22}
             color={note.pinned ? theme.colors.accent : theme.colors.textSecondary}
           />
         </Pressable>
@@ -391,16 +391,16 @@ export default function NoteEditorScreen() {
           hitSlop={8}
           style={{ padding: 6 }}
         >
-          <Ionicons name="trash-outline" size={20} color={theme.colors.danger} />
+          <Ionicons name="trash-outline" size={22} color={theme.colors.danger} />
         </Pressable>
         <Pressable onPress={() => setMenuOpen((v) => !v)} hitSlop={8} style={{ padding: 6 }}>
-          <Ionicons name="ellipsis-vertical" size={20} color={theme.colors.text} />
+          <Ionicons name="ellipsis-vertical" size={22} color={theme.colors.text} />
         </Pressable>
       </View>
 
       <ScrollView
         style={{ flex: 1 }}
-        contentContainerStyle={{ paddingHorizontal: 18, paddingBottom: 24 }}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 32 }}
         keyboardShouldPersistTaps="handled"
       >
         <TextInput
@@ -408,9 +408,9 @@ export default function NoteEditorScreen() {
           onChangeText={(t) => updateNote(note.id, { title: t })}
           placeholder="Titolo"
           placeholderTextColor={theme.colors.textSecondary}
-          style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, padding: 0 }}
+          style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, padding: 0, marginTop: 6 }}
         />
-        <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 4, marginBottom: 10 }}>
+        <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 4, marginBottom: 12 }}>
           {formatDate(note.updatedAt)}
         </Text>
 
@@ -418,7 +418,7 @@ export default function NoteEditorScreen() {
         {hasReminder && reminderDate ? (
           <Pressable
             onPress={openReminderModal}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 10 }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 12 }}
           >
             <Ionicons name="alarm-outline" size={14} color={theme.colors.accent} />
             <Text style={{ color: theme.colors.accent, fontSize: 13 }}>
@@ -436,15 +436,9 @@ export default function NoteEditorScreen() {
         </Pressable>
       </ScrollView>
 
-      {/* toolbar formattazione */}
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderTopColor: theme.colors.border,
-          backgroundColor: theme.colors.toolbarBg,
-          paddingBottom: Math.max(insets.bottom, 8),
-        }}
-      >
+      {/* toolbar formattazione: bg card + hairline top vivent dentro EditorToolbar,
+          qui solo il safe-area bottom */}
+      <View style={{ paddingBottom: Math.max(insets.bottom, 8) }}>
         <EditorToolbar onAction={handleAction} />
       </View>
 
@@ -455,14 +449,13 @@ export default function NoteEditorScreen() {
             style={{
               position: 'absolute',
               top: insets.top + 52,
-              right: 12,
+              right: 8,
               minWidth: 230,
               backgroundColor: theme.colors.card,
               borderRadius: theme.radius.card,
-              borderWidth: 1,
-              borderColor: theme.colors.border,
               paddingVertical: 8,
               elevation: 8,
+              overflow: 'hidden',
             }}
             onStartShouldSetResponder={() => true}
           >
@@ -482,10 +475,12 @@ export default function NoteEditorScreen() {
               theme={theme}
               onPress={toggleLock}
             />
+            <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
             <Text style={[menuStyles.section, { color: theme.colors.textSecondary }]}>ESPORTA</Text>
             <MenuRow icon="document-text-outline" label="Esporta PDF" theme={theme} onPress={() => exportAs('pdf')} />
             <MenuRow icon="document-outline" label="Esporta .txt" theme={theme} onPress={() => exportAs('txt')} />
             <MenuRow icon="logo-markdown" label="Esporta .md" theme={theme} onPress={() => exportAs('md')} />
+            <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 6 }} />
             <Text style={[menuStyles.section, { color: theme.colors.textSecondary }]}>CONDIVIDI</Text>
             <MenuRow icon="share-social-outline" label="Condividi PDF" theme={theme} onPress={() => shareAs('pdf')} />
             <MenuRow icon="share-social-outline" label="Condividi .txt" theme={theme} onPress={() => shareAs('txt')} />
@@ -582,7 +577,7 @@ export default function NoteEditorScreen() {
           <View
             onStartShouldSetResponder={() => true}
             style={{
-              width: '82%',
+              width: '88%',
               backgroundColor: theme.colors.card,
               borderRadius: theme.radius.card,
               borderWidth: 1,
@@ -678,7 +673,7 @@ function MenuRow({
         backgroundColor: pressed ? theme.colors.chip : 'transparent',
       })}
     >
-      <Ionicons name={icon} size={17} color={theme.colors.textSecondary} />
+      <Ionicons name={icon} size={18} color={theme.colors.textSecondary} />
       <Text style={{ color: theme.colors.text, fontSize: 15 }}>{label}</Text>
     </Pressable>
   );
@@ -832,7 +827,7 @@ function BlockEditor({
   }
 
   return (
-    <View style={{ borderBottomWidth: 1, borderBottomColor: theme.colors.border, paddingVertical: 10 }}>
+    <View style={{ borderBottomWidth: 1, borderBottomColor: theme.colors.border, paddingVertical: 12 }}>
       {body}
       {controls}
     </View>
@@ -867,7 +862,7 @@ function ImageBlockView({ attachmentId, caption }: { attachmentId: string; capti
   }
   return (
     <View>
-      <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: 10 }} resizeMode="cover" />
+      <Image source={{ uri }} style={{ width: '100%', height: 200, borderRadius: theme.radius.button }} resizeMode="cover" />
       {caption ? (
         <Text style={{ marginTop: 4, fontSize: 13, color: theme.colors.textSecondary }}>{caption}</Text>
       ) : null}
@@ -923,7 +918,7 @@ function DrawingPreview({ strokes, theme }: { strokes: Stroke[]; theme: ReturnTy
       <View
         style={{
           height: 80,
-          borderRadius: 10,
+          borderRadius: theme.radius.button,
           borderWidth: 1,
           borderStyle: 'dashed',
           borderColor: theme.colors.border,

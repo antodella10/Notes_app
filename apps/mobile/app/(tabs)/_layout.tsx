@@ -1,3 +1,5 @@
+import { StyleSheet } from 'react-native';
+
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useTheme } from '../../src/theme';
@@ -13,6 +15,11 @@ export default function TabsLayout() {
         tabBarStyle: {
           backgroundColor: theme.colors.card,
           borderTopColor: theme.colors.border,
+          borderTopWidth: StyleSheet.hairlineWidth,
+        },
+        tabBarLabelStyle: {
+          fontSize: 11,
+          fontWeight: '600',
         },
       }}
     >
@@ -20,8 +27,8 @@ export default function TabsLayout() {
         name="index"
         options={{
           title: 'Note',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="document-text-outline" size={size} color={color} />
+          tabBarIcon: ({ color }) => (
+            <Ionicons name="document-text-outline" size={24} color={color} />
           ),
         }}
       />
@@ -29,14 +36,14 @@ export default function TabsLayout() {
         name="folders"
         options={{
           title: 'Cartelle',
-          tabBarIcon: ({ color, size }) => <Ionicons name="folder-outline" size={size} color={color} />,
+          tabBarIcon: ({ color }) => <Ionicons name="folder-outline" size={24} color={color} />,
         }}
       />
       <Tabs.Screen
         name="settings"
         options={{
           title: 'Impostazioni',
-          tabBarIcon: ({ color, size }) => <Ionicons name="settings-outline" size={size} color={color} />,
+          tabBarIcon: ({ color }) => <Ionicons name="settings-outline" size={24} color={color} />,
         }}
       />
       {/* Cestino: route raggiungibile dal drawer (push), nascosta dalla tab bar */}

@@ -2,7 +2,7 @@
 // lista/griglia NoteCard, ordinamento selezionabile, multi-selezione con azioni
 // in blocco (sposta/elimina/fissa), cestino, FAB "+" e pull-to-refresh sync.
 import { useMemo, useState } from 'react';
-import { Alert, Modal, Pressable, RefreshControl, SectionList, Text, TextInput, View } from 'react-native';
+import { Alert, Modal, Pressable, RefreshControl, SectionList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -137,9 +137,9 @@ export default function HomeScreen() {
 
   const renderNote = ({ item }: { item: Note | Note[] }) =>
     Array.isArray(item) ? (
-      <View style={{ flexDirection: 'row', paddingHorizontal: 10 }}>
+      <View style={{ flexDirection: 'row', paddingHorizontal: 16, gap: 12 }}>
         {item.map((n) => (
-          <View key={n.id} style={{ flex: 1, paddingHorizontal: 6 }}>
+          <View key={n.id} style={{ flex: 1 }}>
             <NoteCard
               note={n}
               view="grid"
@@ -150,7 +150,7 @@ export default function HomeScreen() {
             />
           </View>
         ))}
-        {item.length === 1 ? <View style={{ flex: 1, paddingHorizontal: 6 }} /> : null}
+        {item.length === 1 ? <View style={{ flex: 1 }} /> : null}
       </View>
     ) : (
       <NoteCard
@@ -188,7 +188,7 @@ export default function HomeScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             paddingHorizontal: 16,
-            paddingTop: 10,
+            paddingTop: 8,
             paddingBottom: 6,
           }}
         >
@@ -198,33 +198,33 @@ export default function HomeScreen() {
           >
             <Text
               numberOfLines={1}
-              style={{ fontSize: 24, fontWeight: '800', color: theme.colors.text, marginRight: 6 }}
+              style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, marginRight: 6 }}
             >
               {folderName}
             </Text>
-            <Ionicons name="chevron-down" size={18} color={theme.colors.textSecondary} />
+            <Ionicons name="chevron-down" size={20} color={theme.colors.textSecondary} />
           </Pressable>
-          <Pressable onPress={() => void onRefresh()} hitSlop={8} style={{ padding: 6 }}>
+          <Pressable onPress={() => void onRefresh()} hitSlop={8} style={{ padding: 8 }}>
             <Ionicons
               name={authToken ? (syncing ? 'sync' : 'cloud-done-outline') : 'cloud-offline-outline'}
-              size={22}
+              size={24}
               color={theme.colors.textSecondary}
             />
           </Pressable>
-          <Pressable onPress={() => router.push('/(tabs)/trash')} hitSlop={8} style={{ padding: 6 }}>
-            <Ionicons name="trash-outline" size={22} color={theme.colors.textSecondary} />
+          <Pressable onPress={() => router.push('/(tabs)/trash')} hitSlop={8} style={{ padding: 8 }}>
+            <Ionicons name="trash-outline" size={24} color={theme.colors.textSecondary} />
           </Pressable>
-          <Pressable onPress={() => setSortMenuOpen(true)} hitSlop={8} style={{ padding: 6 }}>
-            <Ionicons name="swap-vertical" size={22} color={theme.colors.textSecondary} />
+          <Pressable onPress={() => setSortMenuOpen(true)} hitSlop={8} style={{ padding: 8 }}>
+            <Ionicons name="swap-vertical" size={24} color={theme.colors.textSecondary} />
           </Pressable>
           <Pressable
             onPress={() => setViewMode(viewMode === 'list' ? 'grid' : 'list')}
             hitSlop={8}
-            style={{ padding: 6 }}
+            style={{ padding: 8 }}
           >
             <Ionicons
               name={viewMode === 'list' ? 'grid' : 'list'}
-              size={22}
+              size={24}
               color={theme.colors.textSecondary}
             />
           </Pressable>
@@ -238,12 +238,11 @@ export default function HomeScreen() {
             flexDirection: 'row',
             alignItems: 'center',
             backgroundColor: theme.colors.searchBg,
-            borderRadius: 12,
+            borderRadius: theme.radius.pill,
+            height: 44,
             marginHorizontal: 16,
             marginBottom: 8,
             paddingHorizontal: 12,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
           }}
         >
           <Ionicons name="search" size={18} color={theme.colors.textSecondary} />
@@ -252,7 +251,7 @@ export default function HomeScreen() {
             onChangeText={setSearch}
             placeholder="Cerca nelle note"
             placeholderTextColor={theme.colors.textSecondary}
-            style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 8, fontSize: 15, color: theme.colors.text }}
+            style={{ flex: 1, paddingHorizontal: 8, fontSize: 15, color: theme.colors.text }}
           />
           {searchQuery ? (
             <Pressable onPress={() => setSearch('')} hitSlop={8}>
@@ -264,6 +263,7 @@ export default function HomeScreen() {
 
       <SectionList
         key={viewMode}
+        style={{ flex: 1, backgroundColor: viewMode === 'list' ? theme.colors.surface : theme.colors.background }}
         sections={sections}
         keyExtractor={(item) => (Array.isArray(item) ? item.map((n) => n.id).join('|') : item.id)}
         contentContainerStyle={{ paddingBottom: selecting ? 132 : 96, flexGrow: 1 }}
@@ -274,13 +274,12 @@ export default function HomeScreen() {
         renderSectionHeader={({ section }) => (
           <Text
             style={{
-              marginHorizontal: 18,
-              marginTop: 12,
-              marginBottom: 2,
+              marginHorizontal: 16,
+              marginTop: 8,
+              marginBottom: 8,
               fontSize: 13,
-              fontWeight: '700',
+              fontWeight: '600',
               color: theme.colors.textSecondary,
-              textTransform: 'uppercase',
             }}
           >
             {section.title}
@@ -360,16 +359,20 @@ export default function HomeScreen() {
       {/* menu ordinamento */}
       <Modal transparent visible={sortMenuOpen} animationType="fade" onRequestClose={() => setSortMenuOpen(false)}>
         <Pressable
-          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center' }}
+          style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', alignItems: 'center', justifyContent: 'center' }}
           onPress={() => setSortMenuOpen(false)}
         >
           <View
             style={{
-              marginTop: insets.top + 60,
               width: 300,
               backgroundColor: theme.colors.card,
               borderRadius: theme.radius.card,
               paddingVertical: 6,
+              shadowColor: '#000',
+              shadowOpacity: 0.25,
+              shadowRadius: 16,
+              shadowOffset: { width: 0, height: 4 },
+              elevation: 8,
             }}
           >
             <Text
@@ -377,14 +380,13 @@ export default function HomeScreen() {
                 paddingHorizontal: 16,
                 paddingVertical: 8,
                 fontSize: 13,
-                fontWeight: '700',
+                fontWeight: '600',
                 color: theme.colors.textSecondary,
-                textTransform: 'uppercase',
               }}
             >
               Ordina per
             </Text>
-            {SORT_OPTIONS.map((opt) => (
+            {SORT_OPTIONS.map((opt, i) => (
               <Pressable
                 key={opt.value}
                 onPress={() => {
@@ -396,6 +398,8 @@ export default function HomeScreen() {
                   alignItems: 'center',
                   paddingHorizontal: 16,
                   paddingVertical: 12,
+                  borderTopWidth: i > 0 ? StyleSheet.hairlineWidth : 0,
+                  borderTopColor: theme.colors.border,
                 }}
               >
                 <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }}>{opt.label}</Text>
@@ -428,9 +432,8 @@ export default function HomeScreen() {
                 paddingHorizontal: 16,
                 paddingVertical: 8,
                 fontSize: 13,
-                fontWeight: '700',
+                fontWeight: '600',
                 color: theme.colors.textSecondary,
-                textTransform: 'uppercase',
               }}
             >
               Sposta in

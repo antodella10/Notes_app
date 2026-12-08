@@ -70,7 +70,7 @@ export default function DrawScreen() {
           flex: 1,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.colors.surface,
         }}
       >
         <Text style={{ color: theme.colors.textSecondary }}>Blocco disegno non trovato.</Text>
@@ -166,15 +166,51 @@ export default function DrawScreen() {
     ]);
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top }}>
-      {/* header */}
-      <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, paddingVertical: 6 }}>
+    <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+      {/* canvas full-bleed */}
+      <View style={{ flex: 1, backgroundColor: theme.colors.surface }}>
+        <DrawCanvas
+          strokes={strokes}
+          onChange={setStrokes}
+          color={color}
+          strokeWidth={width}
+          eraser={eraser}
+          canvasRef={canvasRef}
+        />
+      </View>
+
+      {/* overlay top bar */}
+      <View
+        style={{
+          position: 'absolute',
+          top: insets.top,
+          left: 0,
+          right: 0,
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 8,
+          paddingVertical: 6,
+          backgroundColor: theme.colors.surface,
+        }}
+      >
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </Pressable>
-        <Text style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: theme.colors.text }}>
-          Disegna
-        </Text>
+        <View style={{ flex: 1 }} />
+        <Pressable onPress={undo} disabled={!strokes.length} hitSlop={8} style={{ padding: 6 }}>
+          <Ionicons
+            name="arrow-undo-outline"
+            size={22}
+            color={strokes.length ? theme.colors.text : theme.colors.border}
+          />
+        </Pressable>
+        <Pressable onPress={clear} disabled={!strokes.length} hitSlop={8} style={{ padding: 6 }}>
+          <Ionicons
+            name="trash-outline"
+            size={20}
+            color={strokes.length ? theme.colors.danger : theme.colors.border}
+          />
+        </Pressable>
         <Pressable
           onPress={() => void recognizeFormula()}
           disabled={busy || !strokes.length}
@@ -191,36 +227,13 @@ export default function DrawScreen() {
                 color: strokes.length ? theme.colors.accent : theme.colors.border,
               }}
             >
-              → ƒx
+              ƒx
             </Text>
           )}
         </Pressable>
-        <Pressable onPress={undo} disabled={!strokes.length} hitSlop={8} style={{ padding: 6 }}>
-          <Ionicons
-            name="arrow-undo-outline"
-            size={22}
-            color={strokes.length ? theme.colors.text : theme.colors.border}
-          />
+        <Pressable onPress={() => router.back()} hitSlop={8} style={{ padding: 6 }}>
+          <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.accent }}>Fatto</Text>
         </Pressable>
-        <Pressable onPress={clear} disabled={!strokes.length} hitSlop={8} style={{ padding: 6 }}>
-          <Ionicons
-            name="trash-outline"
-            size={20}
-            color={strokes.length ? theme.colors.danger : theme.colors.border}
-          />
-        </Pressable>
-      </View>
-
-      {/* canvas */}
-      <View style={{ flex: 1 }}>
-        <DrawCanvas
-          strokes={strokes}
-          onChange={setStrokes}
-          color={color}
-          strokeWidth={width}
-          eraser={eraser}
-          canvasRef={canvasRef}
-        />
       </View>
 
       {/* toolbar strumenti */}

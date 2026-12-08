@@ -11,10 +11,10 @@ import { useSettingsStore } from '../../src/store/settings';
 import { useNotesStore } from '../../src/store/notes';
 import { formatDate } from '../../src/lib/utils';
 
-const MODES: { mode: ThemeMode; label: string }[] = [
-  { mode: 'system', label: 'Sistema' },
-  { mode: 'light', label: 'Chiaro' },
-  { mode: 'dark', label: 'Scuro' },
+const MODES: { mode: ThemeMode; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
+  { mode: 'system', label: 'Sistema', icon: 'phone-portrait-outline' },
+  { mode: 'light', label: 'Chiaro', icon: 'sunny-outline' },
+  { mode: 'dark', label: 'Scuro', icon: 'moon-outline' },
 ];
 
 export default function SettingsScreen() {
@@ -58,7 +58,16 @@ export default function SettingsScreen() {
     borderRadius: theme.radius.card,
     marginHorizontal: 16,
     marginBottom: 16,
-    padding: 14,
+    padding: 16,
+  } as const;
+
+  const iconChip = {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: theme.colors.chip,
+    alignItems: 'center',
+    justifyContent: 'center',
   } as const;
 
   const sectionTitle = (t: string) => (
@@ -68,9 +77,8 @@ export default function SettingsScreen() {
         marginBottom: 8,
         marginTop: 8,
         fontSize: 13,
-        fontWeight: '700',
+        fontWeight: '600',
         color: theme.colors.textSecondary,
-        textTransform: 'uppercase',
       }}
     >
       {t}
@@ -79,12 +87,10 @@ export default function SettingsScreen() {
 
   const inputStyle = {
     backgroundColor: theme.colors.inputBg,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 10,
+    borderRadius: theme.radius.button,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    fontSize: 15,
+    fontSize: 16,
     color: theme.colors.text,
     marginBottom: 10,
   } as const;
@@ -95,7 +101,7 @@ export default function SettingsScreen() {
       disabled={busy}
       style={{
         backgroundColor: theme.colors.accent,
-        borderRadius: 10,
+        borderRadius: theme.radius.pill,
         paddingVertical: 11,
         alignItems: 'center',
         opacity: busy ? 0.6 : 1,
@@ -115,43 +121,41 @@ export default function SettingsScreen() {
       style={{ flex: 1, backgroundColor: theme.colors.background }}
       contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: insets.bottom + 24 }}
     >
-      <Text style={{ fontSize: 24, fontWeight: '800', color: theme.colors.text, paddingHorizontal: 16, paddingBottom: 10 }}>
+      <Text style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, paddingHorizontal: 16, paddingBottom: 10 }}>
         Impostazioni
       </Text>
 
       {sectionTitle('Aspetto')}
       <View style={card}>
-        <View style={{ flexDirection: 'row', gap: 8 }}>
-          {MODES.map((m) => (
+        {MODES.map((m, i) => (
+          <View key={m.mode}>
+            {i > 0 ? (
+              <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 4 }} />
+            ) : null}
             <Pressable
-              key={m.mode}
               onPress={() => setThemeMode(m.mode)}
-              style={{
-                flex: 1,
-                paddingVertical: 9,
-                borderRadius: 10,
-                alignItems: 'center',
-                backgroundColor: themeMode === m.mode ? theme.colors.accent : theme.colors.inputBg,
-                borderWidth: 1,
-                borderColor: themeMode === m.mode ? theme.colors.accent : theme.colors.border,
-              }}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 6 }}
             >
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: themeMode === m.mode ? '700' : '400',
-                  color: themeMode === m.mode ? theme.colors.fabText : theme.colors.text,
-                }}
-              >
-                {m.label}
-              </Text>
+              <View style={iconChip}>
+                <Ionicons name={m.icon} size={16} color={theme.colors.accent} />
+              </View>
+              <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }}>{m.label}</Text>
+              {themeMode === m.mode ? (
+                <Ionicons name="checkmark" size={20} color={theme.colors.accent} />
+              ) : null}
             </Pressable>
-          ))}
-        </View>
+          </View>
+        ))}
       </View>
 
       {sectionTitle('Sync Cloudflare')}
       <View style={card}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+          <View style={iconChip}>
+            <Ionicons name="link-outline" size={16} color={theme.colors.accent} />
+          </View>
+          <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }}>Sync Cloudflare</Text>
+        </View>
         <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginBottom: 6 }}>
           URL del Worker (REST API, D1 + R2)
         </Text>
@@ -166,9 +170,11 @@ export default function SettingsScreen() {
         />
         {user ? (
           <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-              <Ionicons name="person-circle-outline" size={22} color={theme.colors.accent} />
-              <Text style={{ fontSize: 15, color: theme.colors.text, flex: 1 }}>{user.email}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, marginBottom: 10 }}>
+              <View style={iconChip}>
+                <Ionicons name="person-outline" size={16} color={theme.colors.accent} />
+              </View>
+              <Text style={{ fontSize: 16, color: theme.colors.text, flex: 1 }}>{user.email}</Text>
             </View>
             {primaryBtn(syncing ? 'Sincronizzazione…' : 'Sincronizza ora', () => void sync())}
             <Pressable onPress={logout} style={{ marginTop: 10, alignItems: 'center', paddingVertical: 6 }}>
@@ -210,11 +216,19 @@ export default function SettingsScreen() {
 
       {sectionTitle('Informazioni')}
       <View style={card}>
-        <Text style={{ fontSize: 15, fontWeight: '700', color: theme.colors.text }}>Math Notes</Text>
-        <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 4 }}>
-          Versione {Constants.expoConfig?.version ?? '1.0.0'} · com.antodella10.noteapp
-        </Text>
-        <Text style={{ fontSize: 13, color: theme.colors.textSecondary, marginTop: 8 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          <View style={iconChip}>
+            <Ionicons name="information-circle-outline" size={16} color={theme.colors.accent} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontSize: 16, fontWeight: '700', color: theme.colors.text }}>Math Notes</Text>
+            <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>
+              Versione {Constants.expoConfig?.version ?? '1.0.0'} · com.antodella10.noteapp
+            </Text>
+          </View>
+        </View>
+        <View style={{ height: 1, backgroundColor: theme.colors.border, marginVertical: 10 }} />
+        <Text style={{ fontSize: 14, color: theme.colors.textSecondary }}>
           Note stile Samsung Notes con motore matematico integrato (CAS, grafici 2D, blocchi math e disegno a mano libera).
         </Text>
       </View>

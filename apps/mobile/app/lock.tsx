@@ -173,9 +173,8 @@ export default function LockScreen({
           ...keyButton,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: pressed ? theme.colors.chip : theme.colors.card,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
+          backgroundColor: theme.colors.chip,
+          opacity: pressed ? 0.6 : 1,
         },
       ]}
     >
@@ -205,20 +204,8 @@ export default function LockScreen({
       )}
 
       <View style={{ alignItems: 'center', marginTop: 24, flex: 1 }}>
-        <View
-          style={{
-            width: 64,
-            height: 64,
-            borderRadius: 32,
-            backgroundColor: theme.colors.chip,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginBottom: 16,
-          }}
-        >
-          <Ionicons name="lock-closed" size={30} color={theme.colors.accent} />
-        </View>
-        <Text style={{ fontSize: 20, fontWeight: '700', color: theme.colors.text }}>
+        <Ionicons name="lock-closed" size={40} color={theme.colors.accent} />
+        <Text style={{ marginTop: 16, fontSize: 20, fontWeight: '700', color: theme.colors.text }}>
           Nota bloccata
         </Text>
         {typeof effectiveTitle === 'string' && effectiveTitle.length > 0 ? (
@@ -315,15 +302,13 @@ export default function LockScreen({
             gap: 8,
             paddingVertical: 10,
             paddingHorizontal: 18,
-            borderRadius: theme.radius.button,
-            backgroundColor: pressed ? theme.colors.chip : theme.colors.card,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
-            opacity: busy ? 0.6 : 1,
+            borderRadius: theme.radius.pill,
+            backgroundColor: theme.colors.accent,
+            opacity: pressed || busy ? 0.6 : 1,
           })}
         >
-          <Ionicons name="finger-print" size={20} color={theme.colors.accent} />
-          <Text style={{ fontSize: 15, fontWeight: '600', color: theme.colors.accent }}>
+          <Ionicons name="finger-print" size={20} color="#fff" />
+          <Text style={{ fontSize: 15, fontWeight: '600', color: '#fff' }}>
             Sblocca con impronta o viso
           </Text>
         </Pressable>

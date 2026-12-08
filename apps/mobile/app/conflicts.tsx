@@ -115,7 +115,7 @@ export default function ConflictsScreen() {
     borderRadius: theme.radius.card,
     marginHorizontal: 16,
     marginBottom: 12,
-    padding: 14,
+    padding: 16,
   } as const;
 
   const renderPreview = (label: string, iso: string, plainText: string, isWinner: boolean) => (
@@ -124,8 +124,8 @@ export default function ConflictsScreen() {
         backgroundColor: theme.colors.inputBg,
         borderWidth: 1,
         borderColor: isWinner ? theme.colors.accent : theme.colors.border,
-        borderRadius: 10,
-        padding: 10,
+        borderRadius: theme.radius.button,
+        padding: 12,
         marginBottom: 8,
       }}
     >
@@ -191,8 +191,8 @@ export default function ConflictsScreen() {
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={{ fontSize: 20, fontWeight: '800', color: theme.colors.text }}>
-            Conflitti di sincronizzazione
+          <Text style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text }}>
+            Conflitti
           </Text>
           {lastSyncInfo ? (
             <Text style={{ fontSize: 12, color: theme.colors.textSecondary, marginTop: 2 }}>

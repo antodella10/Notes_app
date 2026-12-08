@@ -163,9 +163,7 @@ export function AudioBlock({ noteId, blockId, attachmentId, durationMs, onChange
             paddingVertical: 8,
             paddingHorizontal: 14,
             borderRadius: theme.radius.button,
-            backgroundColor: pressed ? theme.colors.chip : theme.colors.card,
-            borderWidth: 1,
-            borderColor: theme.colors.border,
+            backgroundColor: pressed ? theme.colors.inputBg : theme.colors.chip,
             opacity: saving ? 0.6 : 1,
           })}
         >
@@ -264,10 +262,8 @@ function AudioPlayer({ attachmentId, durationMs }: { attachmentId: string; durat
         alignItems: 'center',
         gap: 12,
         padding: 12,
-        borderRadius: theme.radius.card,
-        backgroundColor: theme.colors.card,
-        borderWidth: 1,
-        borderColor: theme.colors.border,
+        borderRadius: theme.radius.button,
+        backgroundColor: theme.colors.inputBg,
       }}
     >
       <Pressable onPress={() => void toggle()} disabled={loading || !!error} hitSlop={6}>
@@ -288,7 +284,7 @@ function AudioPlayer({ attachmentId, durationMs }: { attachmentId: string; durat
         <View
           style={{
             height: 4,
-            borderRadius: 2,
+            borderRadius: theme.radius.pill,
             backgroundColor: theme.colors.border,
             marginTop: 8,
             overflow: 'hidden',

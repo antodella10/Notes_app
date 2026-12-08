@@ -118,7 +118,7 @@ export default function TrashScreen() {
         <Pressable onPress={() => router.back()} hitSlop={8} style={{ padding: 6 }}>
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </Pressable>
-        <Text style={{ fontSize: 24, fontWeight: '800', color: theme.colors.text, marginLeft: 4 }}>
+        <Text style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, marginLeft: 4 }}>
           Cestino
         </Text>
       </View>
@@ -134,30 +134,24 @@ export default function TrashScreen() {
       <FlatList
         data={notes}
         keyExtractor={(n) => n.id}
-        contentContainerStyle={{ paddingBottom: 96, flexGrow: 1 }}
+        contentContainerStyle={{ paddingBottom: 96, paddingTop: 8, flexGrow: 1 }}
         renderItem={({ item }) => {
           const days = daysRemaining(item);
           const preview = previewOf(item);
           return (
             <View
               style={{
-                backgroundColor: theme.colors.card,
-                borderRadius: theme.radius.card,
-                padding: 14,
-                marginHorizontal: 16,
-                marginVertical: 6,
-                shadowColor: '#000',
-                shadowOpacity: theme.dark ? 0 : 0.06,
-                shadowRadius: 8,
-                shadowOffset: { width: 0, height: 2 },
-                elevation: theme.dark ? 0 : 2,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                borderBottomWidth: 1,
+                borderBottomColor: theme.colors.border,
               }}
             >
               <Text numberOfLines={1} style={{ fontSize: 16, fontWeight: '700', color: theme.colors.text }}>
                 {item.title.trim() || 'Nota senza titolo'}
               </Text>
               {preview ? (
-                <Text numberOfLines={2} style={{ marginTop: 4, fontSize: 13, color: theme.colors.textSecondary }}>
+                <Text numberOfLines={2} style={{ marginTop: 4, fontSize: 14, color: theme.colors.textSecondary }}>
                   {preview}
                 </Text>
               ) : null}
@@ -175,7 +169,7 @@ export default function TrashScreen() {
                     alignItems: 'center',
                     gap: 6,
                     backgroundColor: theme.colors.chip,
-                    borderRadius: theme.radius.button,
+                    borderRadius: theme.radius.pill,
                     paddingHorizontal: 14,
                     paddingVertical: 8,
                   }}
@@ -190,7 +184,7 @@ export default function TrashScreen() {
                     alignItems: 'center',
                     gap: 6,
                     backgroundColor: theme.colors.chip,
-                    borderRadius: theme.radius.button,
+                    borderRadius: theme.radius.pill,
                     paddingHorizontal: 14,
                     paddingVertical: 8,
                   }}

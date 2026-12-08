@@ -47,7 +47,7 @@ export default function FoldersScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.colors.background, paddingTop: insets.top }}>
-      <Text style={{ fontSize: 24, fontWeight: '800', color: theme.colors.text, paddingHorizontal: 16, paddingTop: 10, paddingBottom: 10 }}>
+      <Text style={{ fontSize: 26, fontWeight: '800', color: theme.colors.text, paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }}>
         Cartelle
       </Text>
 
@@ -61,10 +61,18 @@ export default function FoldersScreen() {
               setSelectedFolder(null);
               router.push('/');
             }}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 18, paddingVertical: 13 }}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: 12,
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderBottomWidth: 1,
+              borderBottomColor: theme.colors.border,
+            }}
           >
             <Ionicons name="apps-outline" size={20} color={theme.colors.textSecondary} />
-            <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }}>Tutte le note</Text>
+            <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }}>Tutte le note</Text>
             <Text style={{ fontSize: 13, color: theme.colors.textSecondary }}>
               {notes.filter((n) => !n.deleted).length}
             </Text>
@@ -79,8 +87,8 @@ export default function FoldersScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 12,
-                paddingHorizontal: 18,
-                paddingVertical: 13,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
                 borderBottomWidth: 1,
                 borderBottomColor: theme.colors.border,
               }}
@@ -100,7 +108,7 @@ export default function FoldersScreen() {
                     }}
                     style={{
                       flex: 1,
-                      fontSize: 15,
+                      fontSize: 16,
                       color: theme.colors.text,
                       borderBottomWidth: 1,
                       borderBottomColor: theme.colors.accent,
@@ -108,7 +116,7 @@ export default function FoldersScreen() {
                     }}
                   />
                 ) : (
-                  <Text style={{ flex: 1, fontSize: 15, color: theme.colors.text }} numberOfLines={1}>
+                  <Text style={{ flex: 1, fontSize: 16, color: theme.colors.text }} numberOfLines={1}>
                     {item.name}
                   </Text>
                 )}
@@ -151,11 +159,9 @@ export default function FoldersScreen() {
           gap: 8,
           marginHorizontal: 16,
           marginBottom: insets.bottom + 12,
-          paddingHorizontal: 12,
-          backgroundColor: theme.colors.card,
-          borderRadius: 12,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
+          paddingHorizontal: 16,
+          backgroundColor: theme.colors.searchBg,
+          borderRadius: theme.radius.pill,
         }}
       >
         <Ionicons name="folder-open-outline" size={18} color={theme.colors.textSecondary} />
@@ -165,7 +171,7 @@ export default function FoldersScreen() {
           onSubmitEditing={submitNew}
           placeholder="Nuova cartella"
           placeholderTextColor={theme.colors.textSecondary}
-          style={{ flex: 1, paddingVertical: 12, fontSize: 15, color: theme.colors.text }}
+          style={{ flex: 1, paddingVertical: 12, fontSize: 16, color: theme.colors.text }}
         />
         <Pressable onPress={submitNew} hitSlop={8}>
           <Ionicons name="add-circle" size={24} color={theme.colors.accent} />

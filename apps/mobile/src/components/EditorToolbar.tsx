@@ -39,7 +39,7 @@ export function EditorToolbar({ onAction }: Props) {
   return (
     <View
       style={{
-        backgroundColor: theme.colors.toolbarBg,
+        backgroundColor: theme.colors.card,
         borderTopWidth: 1,
         borderTopColor: theme.colors.border,
       }}
@@ -51,9 +51,10 @@ export function EditorToolbar({ onAction }: Props) {
         contentContainerStyle={{
           flexDirection: 'row',
           alignItems: 'center',
-          gap: 6,
-          paddingHorizontal: 12,
-          paddingVertical: 8,
+          gap: 4,
+          paddingHorizontal: 16,
+          paddingVertical: 4,
+          minHeight: 52,
         }}
       >
         {BUTTONS.map((b) => (
@@ -62,8 +63,8 @@ export function EditorToolbar({ onAction }: Props) {
             onPress={() => onAction(b.action)}
             accessibilityLabel={b.action}
             style={({ pressed }) => ({
-              width: 42,
-              height: 38,
+              width: 44,
+              height: 44,
               borderRadius: theme.radius.button,
               alignItems: 'center',
               justifyContent: 'center',
@@ -71,9 +72,9 @@ export function EditorToolbar({ onAction }: Props) {
             })}
           >
             {b.icon ? (
-              <Ionicons name={b.icon} size={21} color={theme.colors.text} />
+              <Ionicons name={b.icon} size={26} color={theme.colors.textSecondary} />
             ) : (
-              <Text style={[{ fontSize: 17, color: theme.colors.text }, b.labelStyle]}>{b.label}</Text>
+              <Text style={[{ fontSize: 20, color: theme.colors.textSecondary }, b.labelStyle]}>{b.label}</Text>
             )}
           </Pressable>
         ))}
