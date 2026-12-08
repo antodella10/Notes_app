@@ -11,7 +11,16 @@ PM agent: main session (Mistral Large 4). Team: subagenti nativi + delegate_task
 1. Feature parity con Samsung Notes (vedi `docs/PARITY-BACKLOG.md`)
 2. Poi le feature "previous": HWR reale, math engine completo, sync Cloudflare deployata
 
+## Council — decisioni prese (round 1, membri: GLM 5.3 / Mistral Large 4 / DeepSeek 4.1)
+1. **Lock**: UI gate (PIN/biometria) in Fase 2; E2E per-nota (AES-GCM) rimandata a Fase 3. (consenso unanime)
+2. **PDF export**: LaTeX monospace accettabile ora (S); typeset matematico in Fase 3.
+3. **Widget**: solo "Quick note" (S); pinned-notes widget in Fase 3.
+4. **R2**: D1 BLOB con cap ~5MB come interim; riabilitare R2 da dashboard quando serve.
+5. **Sync**: LWW + conflict UI sufficiente per la parity; per-block CRDT out of scope.
+
 ## Stato
+- **UI parity round (One UI 7 Samsung Notes)**: DONE. `docs/DESIGN-SPEC.md` v1 (token + layout binding); theme.ts riscritto con token One UI (light bg #F7F7F7, surface #FFF, search pill #EFEFF1, accent #3B7DED, radius 16/pill); restyle visivo di home (lista flat con hairline / griglia card 16), editor, toolbar, drawer, cartelle, cestino, settings, lock, conflicts, draw. Typecheck green (mobile+shared+math-engine). Verificato su emulator-5554 (x86_64 debug APK da C:\na): screenshot + uiautomator + pixel-sampling in dist/ (after-home/grid/editor/list.png). Script di verifica in scripts/ (png.js, pngscan.js, rawmap.js, uilist.js, sample-raw.js).
+- Commit locale 2d603f2; push via connector_github_app.push_files (git push bloccato da GCM).
 - Repo: github.com/antodella10/Notes_app (main), push via API connector (git push bloccato da GCM)
 - App: Expo SDK 52 in `apps/mobile` (non più workspaces root: deps `file:../../packages/*`); build in `C:\na` (path corti)
 - Emulator: **ONLINE** `emulator-5554` (x86_64, android-35); app installata e avviata senza crash (screenshot in `dist/screenshot-home.png`)
